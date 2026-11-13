@@ -111,8 +111,11 @@ export interface ResumenFijos {
   importeTotal: number
 }
 
+/** Fijos de ese tipo; los de gasto que son inversiones no cuentan como gasto. */
+const delTipo = (i: FijoDelMes, tipo: Fijo['tipo']) => i.fijo.tipo === tipo && !(tipo === 'gasto' && i.fijo.inversion)
+
 export function resumenFijos(items: FijoDelMes[], tipo: Fijo['tipo'] = 'gasto'): ResumenFijos {
-  const validos = items.filter((i) => i.fijo.tipo === tipo && i.estado !== 'omitido')
+  const validos = items.filter((i) => delTipo(i, tipo) && i.estado !== 'omitido')
   const pagados = validos.filter((i) => i.estado === 'pagado')
   return {
     total: validos.length,
@@ -125,7 +128,7 @@ export function resumenFijos(items: FijoDelMes[], tipo: Fijo['tipo'] = 'gasto'):
 /** Importe previsto de los fijos de un tipo aún sin pagar ni omitir. */
 export function previstoPendiente(items: FijoDelMes[], tipo: Fijo['tipo']): number {
   return items
-    .filter((i) => i.fijo.tipo === tipo && (i.estado === 'pendiente' || i.estado === 'esperado'))
+    .filter((i) => delTipo(i, tipo) && (i.estado === 'pendiente' || i.estado === 'esperado'))
     .reduce((t, i) => t + i.fijo.importe, 0)
 }
 
@@ -217,6 +220,7 @@ export function movimientoDePago(
     grupoId: null,
     hora: null,
     traspasoId: null,
+    inversion: fijo.tipo === 'gasto' && fijo.inversion,
   }
 }
 
@@ -224,7 +228,7 @@ export function movimientoDePago(
 export function fijoDesdeMovimiento(
   m: Pick<
     NuevoMovimiento,
-    'tipo' | 'importe' | 'fecha' | 'cuentaId' | 'cuentaDestinoId' | 'categoriaId' | 'mesImputado' | 'descripcion'
+    'tipo' | 'importe' | 'fecha' | 'cuentaId' | 'cuentaDestinoId' | 'categoriaId' | 'mesImputado' | 'descripcion' | 'inversion'
   >,
   nombre: string,
 ): { fijo: NuevoFijo; mes: Mes } | null {
@@ -241,6 +245,7 @@ export function fijoDesdeMovimiento(
       cuentaDestinoId: m.cuentaDestinoId,
       categoriaId: m.categoriaId,
       categoriaDestinoId: null,
+      inversion: m.inversion,
       diaMes: diaDeFecha(m.fecha),
       cadaMeses: 1,
       desde: mes,
@@ -259,6 +264,8 @@ export function validarFijo(f: NuevoFijo): string | null {
     if (f.cuentaDestinoId === f.cuentaId) return 'La cuenta de origen y la de destino deben ser distintas.'
   } else if (!f.categoriaId) {
     return 'Elige una categoría.'
+  } else if (f.inversion && (f.tipo !== 'gasto' || f.cuentaDestinoId !== null)) {
+    return 'Solo un gasto (que no sea un traspaso a otra economía) puede ser una inversión.'
   } else if (f.cuentaDestinoId !== null) {
     // Traspaso a otra economía: un gasto aquí que entra como ingreso allí.
     if (f.tipo !== 'gasto') return 'Solo los traspasos llevan cuenta de destino.'

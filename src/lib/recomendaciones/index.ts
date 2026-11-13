@@ -5,7 +5,7 @@ import { costeAnual, costeMensual } from '../fijos'
 import { diasDelMes, diaDeFecha, mesDeFecha, nombreMes, sumarDias, sumarMeses } from '../meses'
 import { mediaMensual, presupuestoVigente, redondearDiezEuros } from '../presupuestos'
 import { rachaSinGasto, serieRitmo } from '../estadisticas'
-import { normalizarConcepto } from '../movimientos'
+import { esGasto, normalizarConcepto } from '../movimientos'
 import { CONFIG_RECOMENDACIONES } from './config'
 import type { ConfigRecomendaciones } from './config'
 
@@ -141,9 +141,15 @@ export function generarRecomendaciones(
       const presupuesto = presupuestoVigente(presupuestos, mes, cat.id).importe
       const gastado = control.resumen.porCategoria[cat.id] ?? 0
       if (presupuesto === null || gastado <= 0) continue
-      const fijoPagado = delMes.filter((m) => m.tipo === 'gasto' && m.fijoId && m.categoriaId === cat.id).reduce((t, m) => t + m.importe, 0)
+      const fijoPagado = delMes.filter((m) => esGasto(m) && m.fijoId && m.categoriaId === cat.id).reduce((t, m) => t + m.importe, 0)
       const fijoPendiente = control.fijosMes
-        .filter((i) => i.fijo.tipo === 'gasto' && i.fijo.categoriaId === cat.id && (i.estado === 'pendiente' || i.estado === 'esperado'))
+        .filter(
+          (i) =>
+            i.fijo.tipo === 'gasto' &&
+            !i.fijo.inversion &&
+            i.fijo.categoriaId === cat.id &&
+            (i.estado === 'pendiente' || i.estado === 'esperado'),
+        )
         .reduce((t, i) => t + i.fijo.importe, 0)
       const proyectado = fijoPagado + fijoPendiente + ((gastado - fijoPagado) / diaHoy) * diasMes
       if (proyectado > presupuesto) {
@@ -189,9 +195,9 @@ export function generarRecomendaciones(
   }
 
   // 8. Fijo más caro (al pagar un fijo por encima de la media de sus últimos pagos)
-  for (const pago of delMes.filter((m) => m.tipo === 'gasto' && m.fijoId && m.fijoMes === mes)) {
+  for (const pago of delMes.filter((m) => esGasto(m) && m.fijoId && m.fijoMes === mes)) {
     const previos = pagos
-      .filter((p) => p.fijoId === pago.fijoId && p.tipo === 'gasto' && p.fijoMes !== null && p.fijoMes < mes)
+      .filter((p) => p.fijoId === pago.fijoId && esGasto(p) && p.fijoMes !== null && p.fijoMes < mes)
       .sort((a, b) => (b.fijoMes! < a.fijoMes! ? -1 : 1))
       .slice(0, cfg.fijoMasCaroPagosMedia)
     if (previos.length < cfg.fijoMasCaroPagosMinimos) continue
@@ -210,10 +216,10 @@ export function generarRecomendaciones(
 
   // 11. Gasto inusual
   const inusuales = delMes
-    .filter((m) => m.tipo === 'gasto' && !m.fijoId && m.categoriaId && m.fecha >= sumarDias(hoy, -cfg.gastoInusualDias) && m.fecha <= hoy)
+    .filter((m) => esGasto(m) && !m.fijoId && m.categoriaId && m.fecha >= sumarDias(hoy, -cfg.gastoInusualDias) && m.fecha <= hoy)
     .map((m) => {
       const previos = movimientos.filter(
-        (o) => o.tipo === 'gasto' && !o.fijoId && o.categoriaId === m.categoriaId && o.fecha < m.fecha,
+        (o) => esGasto(o) && !o.fijoId && o.categoriaId === m.categoriaId && o.fecha < m.fecha,
       )
       return { m, previos }
     })
@@ -253,7 +259,7 @@ export function generarRecomendaciones(
   // 7. Gastos hormiga
   for (const cat of categoriasGasto) {
     const pequenos = delMes.filter(
-      (m) => m.tipo === 'gasto' && !m.fijoId && m.categoriaId === cat.id && m.importe < cfg.hormigaImporteMaximo,
+      (m) => esGasto(m) && !m.fijoId && m.categoriaId === cat.id && m.importe < cfg.hormigaImporteMaximo,
     )
     if (pequenos.length >= cfg.hormigaMinimoGastos) {
       anadir({
@@ -270,7 +276,7 @@ export function generarRecomendaciones(
   const mesTrimestre = [1, 4, 7, 10].includes(Number(mes.slice(5, 7)))
   if (mesTrimestre && diaHoy <= cfg.suscripcionesDiasVisible) {
     const idsSuscripciones = categorias.filter((c) => normalizarConcepto(c.nombre) === cfg.suscripcionesCategoria).map((c) => c.id)
-    const suscripciones = fijos.filter((f) => f.activo && f.tipo === 'gasto' && f.categoriaId && idsSuscripciones.includes(f.categoriaId))
+    const suscripciones = fijos.filter((f) => f.activo && f.tipo === 'gasto' && !f.inversion && f.categoriaId && idsSuscripciones.includes(f.categoriaId))
     if (suscripciones.length > 0) {
       anadir({
         clave: 'suscripciones',
@@ -286,7 +292,7 @@ export function generarRecomendaciones(
   if (hayMedia) {
     const previos = [1, 2, 3].map((i) => sumarMeses(mes, -i)).filter((m) => m >= mesDeFecha(movimientos.reduce((a, x) => (x.fecha < a ? x.fecha : a), movimientos[0].fecha)))
     const ingresosMedios = previos.length > 0 ? previos.reduce((t, m) => t + resumenMes(movimientos, m).ingresos, 0) / previos.length : 0
-    const fijosMensual = fijos.filter((f) => f.activo && f.tipo === 'gasto').reduce((t, f) => t + costeMensual(f), 0)
+    const fijosMensual = fijos.filter((f) => f.activo && f.tipo === 'gasto' && !f.inversion).reduce((t, f) => t + costeMensual(f), 0)
     if (ingresosMedios > 0 && fijosMensual > ingresosMedios * cfg.pesoFijosFraccion) {
       anadir({
         clave: 'peso-fijos',

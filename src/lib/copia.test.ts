@@ -19,6 +19,7 @@ function mov(p: Partial<Movimiento>): Movimiento {
     grupoId: null,
     hora: null,
     traspasoId: null,
+    inversion: false,
     ...p,
   }
 }
@@ -34,6 +35,7 @@ function fijo(p: Partial<Fijo>): Fijo {
     cuentaDestinoId: null,
     categoriaId: 'cat-p',
     categoriaDestinoId: null,
+    inversion: false,
     diaMes: 1,
     cadaMeses: 1,
     desde: '2026-01-01',

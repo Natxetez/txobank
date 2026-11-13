@@ -77,6 +77,7 @@ const movimiento = (m: Partial<Movimiento> & Pick<Movimiento, 'tipo' | 'importe'
   grupoId: null,
   hora: null,
   traspasoId: null,
+  inversion: false,
   ...m,
 })
 
@@ -114,16 +115,18 @@ export function crearMemoriaDataSource(): DataSource {
 
   personal.fijos.push(
     // Traspaso a otra economía: un gasto en Personal que entra como ingreso en Casa.
-    { id: 'f-aporta', nombre: 'Aportación a Casa', descripcion: 'Mi parte de los gastos comunes', tipo: 'gasto', importe: 60000, cuentaId: 'c-nomina', cuentaDestinoId: 'c-comun', categoriaId: cat('Casa'), categoriaDestinoId: catCasa('Aportaciones'), diaMes: 1, cadaMeses: 1, desde: sumarMeses(mes, -6), hasta: null, activo: true },
-    { id: 'f-netflix', nombre: 'Netflix', descripcion: '', tipo: 'gasto', importe: 1500, cuentaId: 'c-nomina', cuentaDestinoId: null, categoriaId: cat('Suscripciones'), categoriaDestinoId: null, diaMes: 10, cadaMeses: 1, desde: sumarMeses(mes, -6), hasta: null, activo: true },
-    { id: 'f-seguro', nombre: 'Seguro del coche', descripcion: '', tipo: 'gasto', importe: 36000, cuentaId: 'c-nomina', cuentaDestinoId: null, categoriaId: cat('Transporte'), categoriaDestinoId: null, diaMes: 20, cadaMeses: 12, desde: sumarMeses(mes, -3), hasta: null, activo: true },
-    { id: 'f-nomina', nombre: 'Nómina', descripcion: '', tipo: 'ingreso', importe: 200000, cuentaId: 'c-nomina', cuentaDestinoId: null, categoriaId: cat('Nómina'), categoriaDestinoId: null, diaMes: 27, cadaMeses: 1, desde: sumarMeses(mes, -6), hasta: null, activo: true },
+    { id: 'f-aporta', nombre: 'Aportación a Casa', descripcion: 'Mi parte de los gastos comunes', tipo: 'gasto', importe: 60000, cuentaId: 'c-nomina', cuentaDestinoId: 'c-comun', categoriaId: cat('Casa'), categoriaDestinoId: catCasa('Aportaciones'), inversion: false, diaMes: 1, cadaMeses: 1, desde: sumarMeses(mes, -6), hasta: null, activo: true },
+    // Aportación mensual al fondo indexado: un gasto que es inversión (no cuenta como gasto del mes).
+    { id: 'f-fondo', nombre: 'Aportación al fondo', descripcion: 'Indexa Capital', tipo: 'gasto', importe: 20000, cuentaId: 'c-nomina', cuentaDestinoId: null, categoriaId: cat('Otros'), categoriaDestinoId: null, inversion: true, diaMes: 2, cadaMeses: 1, desde: sumarMeses(mes, -6), hasta: null, activo: true },
+    { id: 'f-netflix', nombre: 'Netflix', descripcion: '', tipo: 'gasto', importe: 1500, cuentaId: 'c-nomina', cuentaDestinoId: null, categoriaId: cat('Suscripciones'), categoriaDestinoId: null, inversion: false, diaMes: 10, cadaMeses: 1, desde: sumarMeses(mes, -6), hasta: null, activo: true },
+    { id: 'f-seguro', nombre: 'Seguro del coche', descripcion: '', tipo: 'gasto', importe: 36000, cuentaId: 'c-nomina', cuentaDestinoId: null, categoriaId: cat('Transporte'), categoriaDestinoId: null, inversion: false, diaMes: 20, cadaMeses: 12, desde: sumarMeses(mes, -3), hasta: null, activo: true },
+    { id: 'f-nomina', nombre: 'Nómina', descripcion: '', tipo: 'ingreso', importe: 200000, cuentaId: 'c-nomina', cuentaDestinoId: null, categoriaId: cat('Nómina'), categoriaDestinoId: null, inversion: false, diaMes: 27, cadaMeses: 1, desde: sumarMeses(mes, -6), hasta: null, activo: true },
     // Cargo puntual (periodicidad "Una vez"): desde = hasta.
-    { id: 'f-itv', nombre: 'ITV', descripcion: 'Estación de Getafe, cita a las 9:30', tipo: 'gasto', importe: 4200, cuentaId: 'c-nomina', cuentaDestinoId: null, categoriaId: cat('Transporte'), categoriaDestinoId: null, diaMes: Math.min(28, diaHoy + 4), cadaMeses: 1, desde: mes, hasta: mes, activo: true },
+    { id: 'f-itv', nombre: 'ITV', descripcion: 'Estación de Getafe, cita a las 9:30', tipo: 'gasto', importe: 4200, cuentaId: 'c-nomina', cuentaDestinoId: null, categoriaId: cat('Transporte'), categoriaDestinoId: null, inversion: false, diaMes: Math.min(28, diaHoy + 4), cadaMeses: 1, desde: mes, hasta: mes, activo: true },
   )
   casa.fijos.push(
-    { id: 'f-hipoteca', nombre: 'Hipoteca', descripcion: 'Recibo del banco', tipo: 'gasto', importe: 70000, cuentaId: 'c-comun', cuentaDestinoId: null, categoriaId: catCasa('Casa'), categoriaDestinoId: null, diaMes: 2, cadaMeses: 1, desde: sumarMeses(mes, -6), hasta: null, activo: true },
-    { id: 'f-luz', nombre: 'Luz', descripcion: 'Iberdrola, tarifa fija', tipo: 'gasto', importe: 7000, cuentaId: 'c-comun', cuentaDestinoId: null, categoriaId: catCasa('Casa'), categoriaDestinoId: null, diaMes: 15, cadaMeses: 1, desde: sumarMeses(mes, -6), hasta: null, activo: true },
+    { id: 'f-hipoteca', nombre: 'Hipoteca', descripcion: 'Recibo del banco', tipo: 'gasto', importe: 70000, cuentaId: 'c-comun', cuentaDestinoId: null, categoriaId: catCasa('Casa'), categoriaDestinoId: null, inversion: false, diaMes: 2, cadaMeses: 1, desde: sumarMeses(mes, -6), hasta: null, activo: true },
+    { id: 'f-luz', nombre: 'Luz', descripcion: 'Iberdrola, tarifa fija', tipo: 'gasto', importe: 7000, cuentaId: 'c-comun', cuentaDestinoId: null, categoriaId: catCasa('Casa'), categoriaDestinoId: null, inversion: false, diaMes: 15, cadaMeses: 1, desde: sumarMeses(mes, -6), hasta: null, activo: true },
   )
 
   // Grupo de gastos de ejemplo: los cafés se apuntan en él.
@@ -161,6 +164,7 @@ export function crearMemoriaDataSource(): DataSource {
     // La otra parte de la casa aporta desde fuera de TxoBank: un ingreso normal.
     anadir(casa, { tipo: 'ingreso', importe: 80000, fecha: f(1), cuentaId: 'c-comun', categoriaId: catCasa('Aportaciones'), nota: 'Aportación de mi pareja' })
     if (ultimoDia >= 2) anadir(casa, { tipo: 'gasto', importe: 70000, fecha: f(2), cuentaId: 'c-comun', categoriaId: catCasa('Casa'), nota: 'Hipoteca', fijoId: 'f-hipoteca', fijoMes: m })
+    if (ultimoDia >= 2) anadir(personal, { tipo: 'gasto', importe: 20000, fecha: f(2), cuentaId: 'c-nomina', categoriaId: cat('Otros'), nota: 'Aportación al fondo', descripcion: 'Indexa Capital', fijoId: 'f-fondo', fijoMes: m, inversion: true })
     if (ultimoDia >= 10 && i > 0) anadir(personal, { tipo: 'gasto', importe: 1500, fecha: f(10), cuentaId: 'c-nomina', categoriaId: cat('Suscripciones'), nota: 'Netflix', fijoId: 'f-netflix', fijoMes: m })
     if (ultimoDia >= 15 && i > 0) {
       const luz = 6200 + Math.round(azar() * 1600)

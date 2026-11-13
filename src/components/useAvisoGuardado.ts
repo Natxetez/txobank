@@ -31,9 +31,12 @@ export function useAvisoGuardado() {
     async (creado: Movimiento, deshacer?: () => Promise<unknown>) => {
       // Por defecto se borra (con su otra mitad, si es un traspaso entre economías).
       const accion = { etiqueta: 'Deshacer', alHacer: deshacer ?? (() => acciones.eliminar(creado)) }
-      const basico = `${NOMBRE_TIPO[creado.tipo]} de ${fmt(creado.importe)} guardado`
+      const basico = creado.inversion
+        ? `Inversión de ${fmt(creado.importe)} guardada`
+        : `${NOMBRE_TIPO[creado.tipo]} de ${fmt(creado.importe)} guardado`
       aviso.mostrar(basico, accion)
-      if (creado.tipo !== 'gasto' || !creado.categoriaId) return
+      // Las inversiones no cuentan como gasto: no hay estado de presupuesto que enseñar.
+      if (creado.tipo !== 'gasto' || creado.inversion || !creado.categoriaId) return
 
       try {
         const mes = mesDeFecha(creado.fecha)

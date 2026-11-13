@@ -98,6 +98,7 @@ export function ListaFijos({ items, mes, deOtroMes = [] }: Props) {
                   <span>
                     {cat?.icono ? `${cat.icono} ` : ''}
                     {fijo.nombre}
+                    {fijo.inversion && <span className="etiqueta inversion">Inversión</span>}
                   </span>
                   {fijo.descripcion && <span className="secundario pequeno descripcion">{fijo.descripcion}</span>}
                   <span className="secundario pequeno">

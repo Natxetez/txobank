@@ -37,6 +37,7 @@ function fijo(cambios: Partial<Fijo> = {}): Fijo {
     cuentaDestinoId: 'c-comun',
     categoriaId: 'cat-aportacion',
     categoriaDestinoId: 'cat-aportaciones',
+    inversion: false,
     diaMes: 1,
     cadaMeses: 1,
     desde: '2026-01-01',

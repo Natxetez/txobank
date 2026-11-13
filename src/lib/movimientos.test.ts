@@ -3,6 +3,7 @@ import type { Movimiento } from '../data/types'
 import {
   agruparPorDia,
   detectarFrecuentes,
+  esGasto,
   filtrarMovimientos,
   normalizarConcepto,
   ordenarPorUso,
@@ -30,6 +31,7 @@ function mov(parcial: Partial<Movimiento>): Movimiento {
     mesImputado: null,
     grupoId: null,
     traspasoId: null,
+    inversion: false,
     hora: null,
     ...parcial,
   }
@@ -48,6 +50,7 @@ describe('validarMovimiento', () => {
     mesImputado: null,
     grupoId: null,
     traspasoId: null,
+    inversion: false,
     hora: null,
   }
 
@@ -296,5 +299,18 @@ describe('filtrarMovimientos', () => {
   it('combina filtros y sin filtros devuelve todo', () => {
     expect(filtrarMovimientos(movs, { cuentaId: 'a', tipo: 'gasto' })).toHaveLength(1)
     expect(filtrarMovimientos(movs, {})).toHaveLength(3)
+  })
+})
+
+describe('inversiones', () => {
+  it('esGasto excluye las inversiones', () => {
+    expect(esGasto(mov({ tipo: 'gasto' }))).toBe(true)
+    expect(esGasto(mov({ tipo: 'gasto', inversion: true }))).toBe(false)
+    expect(esGasto(mov({ tipo: 'ingreso', categoriaId: 'nomina' }))).toBe(false)
+  })
+
+  it('solo un gasto fuera de grupos puede ser inversión', () => {
+    expect(validarMovimiento(mov({ tipo: 'ingreso', inversion: true }))).toMatch(/inversión/)
+    expect(validarMovimiento(mov({ inversion: true, grupoId: 'g1' }))).toMatch(/grupo/)
   })
 })

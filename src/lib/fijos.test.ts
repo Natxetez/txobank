@@ -34,6 +34,7 @@ function fijo(p: Partial<Fijo> = {}): Fijo {
     hasta: null,
     activo: true,
     categoriaDestinoId: null,
+    inversion: false,
     ...p,
   }
 }
@@ -54,6 +55,7 @@ function pago(p: Partial<Movimiento> = {}): Movimiento {
     mesImputado: null,
     grupoId: null,
     traspasoId: null,
+    inversion: false,
     hora: null,
     ...p,
   }
@@ -205,6 +207,7 @@ describe('movimientoDePago', () => {
       mesImputado: null,
       grupoId: null,
       traspasoId: null,
+      inversion: false,
       hora: null,
     })
   })
@@ -254,6 +257,7 @@ describe('fijoDesdeMovimiento', () => {
     mesImputado: null,
     grupoId: null,
     traspasoId: null,
+    inversion: false,
     hora: null,
     descripcion: ' Cuota con piscina ',
   }
@@ -385,5 +389,24 @@ describe('pagosDeOtroMes', () => {
 
   it('ignora los pagos de fijos que ya no existen', () => {
     expect(pagosDeOtroMes([adelantada], [], '2026-10-01')).toEqual([])
+  })
+})
+
+describe('fijos de inversión', () => {
+  it('sus pagos son inversiones', () => {
+    const m = movimientoDePago(fijo({ inversion: true }), '2026-09-01', { fecha: '2026-09-05', importe: 60000, cuentaId: 'c1' })
+    expect(m.inversion).toBe(true)
+    expect(movimientoDePago(fijo(), '2026-09-01', { fecha: '2026-09-05', importe: 60000, cuentaId: 'c1' }).inversion).toBe(false)
+  })
+
+  it('no suman en el resumen de fijos de gasto', () => {
+    const items = fijosDelMes([fijo(), fijo({ id: 'f2', inversion: true })], '2026-09-01', [], [], '2026-09-01')
+    expect(resumenFijos(items).total).toBe(1)
+    expect(previstoPendiente(items, 'gasto')).toBe(60000)
+  })
+
+  it('solo un gasto puede ser inversión', () => {
+    expect(validarFijo(fijo({ tipo: 'ingreso', inversion: true }))).toMatch(/inversión/)
+    expect(validarFijo(fijo({ inversion: true }))).toBeNull()
   })
 })

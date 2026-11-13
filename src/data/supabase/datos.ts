@@ -275,6 +275,7 @@ interface FilaMovimiento {
   hora: string | null
   traspaso_id: string | null
   economia_id: string
+  inversion: boolean
 }
 
 const aMovimiento = (f: FilaMovimiento): Movimiento => ({
@@ -294,6 +295,7 @@ const aMovimiento = (f: FilaMovimiento): Movimiento => ({
   // Postgres devuelve la hora como "HH:MM:SS".
   hora: f.hora ? f.hora.slice(0, 5) : null,
   traspasoId: f.traspaso_id ?? null,
+  inversion: f.inversion ?? false,
 })
 
 function aFilaMovimiento(m: Partial<NuevoMovimiento>): Record<string, unknown> {
@@ -312,6 +314,7 @@ function aFilaMovimiento(m: Partial<NuevoMovimiento>): Record<string, unknown> {
   if (m.grupoId !== undefined) f.grupo_id = m.grupoId
   if (m.hora !== undefined) f.hora = m.hora
   if (m.traspasoId !== undefined) f.traspaso_id = m.traspasoId
+  if (m.inversion !== undefined) f.inversion = m.inversion
   return f
 }
 
@@ -452,6 +455,7 @@ interface FilaFijo {
   cuenta_destino_id: string | null
   categoria_id: string | null
   categoria_destino_id: string | null
+  inversion: boolean
   dia_mes: number
   cada_meses: number
   desde: string
@@ -469,6 +473,7 @@ const aFijo = (f: FilaFijo): Fijo => ({
   cuentaDestinoId: f.cuenta_destino_id,
   categoriaId: f.categoria_id,
   categoriaDestinoId: f.categoria_destino_id ?? null,
+  inversion: f.inversion ?? false,
   diaMes: f.dia_mes,
   cadaMeses: f.cada_meses,
   desde: f.desde,
@@ -486,6 +491,7 @@ function aFilaFijo(f: Partial<NuevoFijo>): Record<string, unknown> {
   if (f.cuentaDestinoId !== undefined) r.cuenta_destino_id = f.cuentaDestinoId
   if (f.categoriaId !== undefined) r.categoria_id = f.categoriaId
   if (f.categoriaDestinoId !== undefined) r.categoria_destino_id = f.categoriaDestinoId
+  if (f.inversion !== undefined) r.inversion = f.inversion
   if (f.diaMes !== undefined) r.dia_mes = f.diaMes
   if (f.cadaMeses !== undefined) r.cada_meses = f.cadaMeses
   if (f.desde !== undefined) r.desde = f.desde

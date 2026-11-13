@@ -1,7 +1,5 @@
 // Umbrales de las recomendaciones (SPEC.md, sección 11). Todo se ajusta aquí.
 export const CONFIG_RECOMENDACIONES = {
-  /** Máximo de recomendaciones visibles a la vez. */
-  maxVisibles: 5,
   /** Las reglas que comparan con la media necesitan al menos estos meses completos de datos. */
   mesesMinimosParaMedia: 2,
   /** Proyección de fin de mes: a partir de este día del mes. */

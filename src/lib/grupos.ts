@@ -3,10 +3,10 @@
 // Las entradas son gastos normales: aquí solo se separan y resumen para mostrarlas.
 import type { Categoria, Grupo, Mes, Movimiento } from '../data/types'
 import { mesDeFecha } from './meses'
-import { normalizarConcepto } from './movimientos'
+import { esGasto, normalizarConcepto } from './movimientos'
 
 /** Un movimiento es entrada de un grupo si es un gasto con un `grupoId` de los grupos conocidos. */
-const esEntradaDe = (m: Movimiento, ids: Set<string>) => m.tipo === 'gasto' && m.grupoId !== null && ids.has(m.grupoId)
+const esEntradaDe = (m: Movimiento, ids: Set<string>) => esGasto(m) && m.grupoId !== null && ids.has(m.grupoId)
 
 /**
  * Separa los movimientos de un mes en sueltos y entradas de grupos, respetando el orden recibido.

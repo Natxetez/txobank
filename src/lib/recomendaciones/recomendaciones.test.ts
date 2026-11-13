@@ -31,6 +31,7 @@ function mov(p: Partial<Movimiento>): Movimiento {
     mesImputado: null,
     grupoId: null,
     traspasoId: null,
+    inversion: false,
     hora: null,
     ...p,
   }
@@ -52,6 +53,7 @@ function fijo(p: Partial<Fijo> = {}): Fijo {
     hasta: null,
     activo: true,
     categoriaDestinoId: null,
+    inversion: false,
     ...p,
   }
 }

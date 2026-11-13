@@ -8,11 +8,14 @@ import { Icono } from './Icono'
 
 interface Props {
   recomendacion: Recomendacion
-  onDescartar: () => void
+  /** Cerrarla: deja de salir en Inicio. Sin ella (una ya vista) no hay botón de cerrar. */
+  onDescartar?: () => void
+  /** Ya cerrada: se ve atenuada, con la etiqueta "Vista". */
+  vista?: boolean
 }
 
 /** Tarjeta con título, explicación con cifras reales y, si tiene sentido, una acción. */
-export function TarjetaRecomendacion({ recomendacion: r, onDescartar }: Props) {
+export function TarjetaRecomendacion({ recomendacion: r, onDescartar, vista = false }: Props) {
   const presupuestos = usePresupuestos()
   const acciones = useAccionesPresupuestos()
   const [error, setError] = useState<string | null>(null)
@@ -36,12 +39,15 @@ export function TarjetaRecomendacion({ recomendacion: r, onDescartar }: Props) {
   }
 
   return (
-    <article className={`reco reco-${r.tipo}`}>
+    <article className={`reco reco-${r.tipo}${vista ? ' vista' : ''}`}>
       <div className="reco-cab">
         <h3>{r.titulo}</h3>
-        <button type="button" className="cerrar" aria-label="Descartar hasta el mes que viene" onClick={onDescartar}>
-          <Icono nombre="cerrar" />
-        </button>
+        {vista && <span className="etiqueta">Vista</span>}
+        {onDescartar && (
+          <button type="button" className="cerrar" aria-label="Cerrar: deja de salir en Inicio" onClick={onDescartar}>
+            <Icono nombre="cerrar" />
+          </button>
+        )}
       </div>
       <p>{r.texto}</p>
       {a?.tipo === 'ver-movimientos' && (

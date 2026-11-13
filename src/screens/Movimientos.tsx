@@ -122,6 +122,7 @@ export function Movimientos() {
             <span>
               {titulo}
               {m.fijoId && <span className="etiqueta">Fijo</span>}
+              {m.inversion && <span className="etiqueta inversion">Inversión</span>}
             </span>
             {m.descripcion && <span className="secundario pequeno descripcion">{m.descripcion}</span>}
             <span className="secundario pequeno">{[detalle, imputado].filter(Boolean).join(' · ')}</span>

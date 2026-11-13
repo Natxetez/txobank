@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useFmt } from '../components/Discreto'
-import { CONFIG_RECOMENDACIONES } from '../lib/recomendaciones/config'
 import { generarRecomendaciones } from '../lib/recomendaciones'
 import type { Recomendacion } from '../lib/recomendaciones'
 import { hoyISO } from '../lib/meses'
@@ -19,15 +18,20 @@ function leerDescartadas(): string[] {
 
 export interface EstadoRecomendaciones {
   cargando: boolean
-  /** Sin las descartadas y recortadas al máximo visible. */
-  visibles: Recomendacion[]
-  /** Cuántas hay en total sin descartar (por si hay más que las visibles). */
-  total: number
+  /** Las que no se han cerrado: las únicas que salen en Inicio. */
+  pendientes: Recomendacion[]
+  /** Todas, con si ya se cerraron (vistas): la lista completa de Estadísticas → Recomendaciones. */
+  todas: { recomendacion: Recomendacion; vista: boolean }[]
   faltanDatos: boolean
+  /** La cierra: deja de salir en Inicio, pero sigue en la lista de recomendaciones como vista. */
   descartar: (id: string) => void
 }
 
-/** Recomendaciones de hoy. Se descartan hasta el mes siguiente: el id lleva el mes y se guarda en el dispositivo. */
+/**
+ * Recomendaciones de hoy. Al cerrar una, ya no vuelve a Inicio; en la lista completa sigue, como vista.
+ * El id lleva el mes, así que si el mes siguiente se repite (con datos nuevos) es otra y sí sale.
+ * Las cerradas se guardan en el dispositivo.
+ */
 export function useRecomendaciones(): EstadoRecomendaciones {
   const fmt = useFmt()
   const todos = useTodosMovimientos()
@@ -68,11 +72,11 @@ export function useRecomendaciones(): EstadoRecomendaciones {
     })
   }, [])
 
-  const pendientes = resultado?.recomendaciones.filter((r) => !descartadas.includes(r.id)) ?? []
+  const todas = (resultado?.recomendaciones ?? []).map((r) => ({ recomendacion: r, vista: descartadas.includes(r.id) }))
   return {
     cargando: !resultado,
-    visibles: pendientes.slice(0, CONFIG_RECOMENDACIONES.maxVisibles),
-    total: pendientes.length,
+    pendientes: todas.filter((t) => !t.vista).map((t) => t.recomendacion),
+    todas,
     faltanDatos: resultado?.faltanDatos ?? false,
     descartar,
   }

@@ -52,6 +52,7 @@ export function FormFijo({ inicial, mesInicial, etiquetaGuardar, onGuardar }: Pr
   const [fechaUnica, setFechaUnica] = useState(fechaEnMes(mesBase, diaBase))
   const unaVez = cadaMeses === UNA_VEZ
   const [activo, setActivo] = useState(inicial?.activo ?? true)
+  const [inversion, setInversion] = useState(inicial?.inversion ?? false)
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
 
@@ -84,6 +85,7 @@ export function FormFijo({ inicial, mesInicial, etiquetaGuardar, onGuardar }: Pr
       cuentaDestinoId: tipo === 'traspaso' ? destinoId || null : null,
       categoriaId: tipo === 'traspaso' && !entreEconomias ? null : categoriaId || null,
       categoriaDestinoId: entreEconomias ? catDestinoValida || null : null,
+      inversion: tipo === 'gasto' && inversion,
       diaMes: mesUnico ? diaDeFecha(fechaUnica) : Number(diaMes),
       cadaMeses: mesUnico ? 1 : cadaMeses,
       desde: mesUnico ?? (desde ? deMesInput(desde) : ''),
@@ -237,6 +239,17 @@ export function FormFijo({ inicial, mesInicial, etiquetaGuardar, onGuardar }: Pr
           </div>
           {cadaMeses > 1 && <p className="ayuda">Tocará ese mes y luego cada {cadaMeses} meses.</p>}
         </>
+      )}
+      {tipo === 'gasto' && (
+        <label className="casilla">
+          <input type="checkbox" checked={inversion} onChange={(e) => setInversion(e.target.checked)} />
+          <span>
+            Es inversión
+            <span className="secundario pequeno bloque">
+              La aportación a tu fondo o bróker: sus pagos salen de la cuenta, pero no cuentan como gasto del mes.
+            </span>
+          </span>
+        </label>
       )}
       {!unaVez && (
         <label className="casilla">

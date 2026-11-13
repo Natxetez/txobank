@@ -90,6 +90,11 @@ export function IngresosGastos({ control, sinPresupuesto = false, mediaTres = nu
               Con lo que falta de los fijos, {r.ahorroPrevisto >= 0 ? `ahorrarás ${fmt(r.ahorroPrevisto)}` : `gastarás ${fmt(-r.ahorroPrevisto)} más de lo que ingresas`}.
             </p>
           )}
+          {r.invertido > 0 && (
+            <p className="ig-nota">
+              Además has invertido {fmt(r.invertido)}: sale de tus cuentas, pero no cuenta como gasto.
+            </p>
+          )}
           {r.objetivoAhorro > 0 && (
             <p className={r.ahorroPrevisto >= r.objetivoAhorro ? 'ig-nota ok' : 'ig-nota'}>
               Tu objetivo de ahorro es {fmt(r.objetivoAhorro)}

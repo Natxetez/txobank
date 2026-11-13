@@ -47,7 +47,8 @@ export function movimientosACsv(
     [
       m.fecha,
       m.hora ?? '',
-      m.tipo,
+      // Un gasto marcado como inversión sale como "inversion" (no cuenta como gasto).
+      m.inversion ? 'inversion' : m.tipo,
       importeCsv(m.importe),
       cuenta(m.cuentaId),
       cuenta(m.cuentaDestinoId),

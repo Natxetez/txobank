@@ -985,3 +985,10 @@ button.volver { border: 0; padding: 0 6px 0 0; background: transparent; font: in
 .boton-archivo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .resumen-copia { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--borde); }
 .resumen-copia ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 0.92rem; }
+
+/* Gastos marcados como inversión */
+.etiqueta.inversion { background: color-mix(in srgb, var(--ig-fijo) 16%, transparent); color: var(--ig-fijo); }
+
+/* Recomendaciones ya vistas (cerradas en Inicio) */
+.reco.vista { opacity: 0.65; }
+.reco.vista .etiqueta { margin-left: auto; }

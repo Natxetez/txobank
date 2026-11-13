@@ -3,7 +3,9 @@ import { TarjetaRecomendacion } from '../components/TarjetaRecomendacion'
 import { useRecomendaciones } from '../data/recomendaciones'
 
 export function Recomendaciones() {
-  const { cargando, visibles, total, faltanDatos, descartar } = useRecomendaciones()
+  const { cargando, todas, faltanDatos, descartar } = useRecomendaciones()
+  const pendientes = todas.filter((t) => !t.vista)
+  const vistas = todas.filter((t) => t.vista)
   return (
     <section className="pantalla ancho">
       <h1>Recomendaciones</h1>
@@ -11,20 +13,26 @@ export function Recomendaciones() {
         <p className="secundario">Calculando…</p>
       ) : (
         <>
-          {visibles.length === 0 && (
+          {todas.length === 0 && (
             <p className="vacio">
               {faltanDatos
                 ? 'Cuando tengas 2 meses de movimientos, aquí aparecerán más recomendaciones sobre tus gastos.'
                 : 'Ahora mismo no hay nada que recomendarte. ¡Buen trabajo!'}
             </p>
           )}
-          {visibles.map((r) => (
+          {pendientes.map(({ recomendacion: r }) => (
             <TarjetaRecomendacion key={r.id} recomendacion={r} onDescartar={() => descartar(r.id)} />
           ))}
-          {total > visibles.length && (
-            <p className="secundario pequeno">Hay {total - visibles.length} más; salen cuando resuelvas o descartes estas.</p>
+          {vistas.length > 0 && (
+            <>
+              <h2 className="subtitulo">Ya vistas</h2>
+              <p className="secundario pequeno">Las cerraste en Inicio: ya no salen allí.</p>
+              {vistas.map(({ recomendacion: r }) => (
+                <TarjetaRecomendacion key={r.id} recomendacion={r} vista />
+              ))}
+            </>
           )}
-          {visibles.length > 0 && faltanDatos && (
+          {todas.length > 0 && faltanDatos && (
             <p className="secundario pequeno">Cuando tengas 2 meses de movimientos, aquí aparecerán más recomendaciones sobre tus gastos.</p>
           )}
         </>

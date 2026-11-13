@@ -7,6 +7,9 @@ const quitarAcentos = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '')
 /** Para comparar conceptos sin importar mayúsculas, acentos ni espacios repetidos. */
 export const normalizarConcepto = (s: string) => quitarAcentos(s).trim().toLowerCase().replace(/\s+/g, ' ')
 
+/** Gasto que cuenta como gasto: los marcados como inversión no (el dinero sigue siendo mío, en otro sitio). */
+export const esGasto = (m: Pick<Movimiento, 'tipo' | 'inversion'>) => m.tipo === 'gasto' && !m.inversion
+
 /** Tipo de categoría que usa un tipo de movimiento; los traspasos no llevan. */
 export function tipoCategoriaDe(tipo: TipoMovimiento): TipoCategoria | null {
   if (tipo === 'traspaso') return null
@@ -21,7 +24,7 @@ export type DatosValidables = Pick<
   Movimiento,
   'tipo' | 'importe' | 'fecha' | 'cuentaId' | 'cuentaDestinoId' | 'categoriaId' | 'mesImputado'
 > &
-  Partial<Pick<Movimiento, 'grupoId' | 'hora'>>
+  Partial<Pick<Movimiento, 'grupoId' | 'hora' | 'inversion'>>
 
 /** Devuelve el mensaje de error en español, o null si el movimiento es coherente. */
 export function validarMovimiento(m: DatosValidables): string | null {
@@ -37,6 +40,8 @@ export function validarMovimiento(m: DatosValidables): string | null {
     if (m.cuentaDestinoId) return 'Solo los traspasos llevan cuenta de destino.'
   }
   if (m.grupoId && m.tipo !== 'gasto') return 'Solo los gastos pueden ir en un grupo.'
+  if (m.inversion && m.tipo !== 'gasto') return 'Solo un gasto puede ser una inversión.'
+  if (m.inversion && m.grupoId) return 'Una inversión no puede ir en un grupo de gastos.'
   if (m.hora && !/^([01]\d|2[0-3]):[0-5]\d$/.test(m.hora)) return 'Elige una hora válida.'
   if (m.mesImputado) {
     if (m.tipo !== 'ingreso') return 'Solo los ingresos pueden contar para otro mes.'
@@ -70,7 +75,7 @@ export function detectarFrecuentes(
 ): Frecuente[] {
   const grupos = new Map<string, Movimiento[]>()
   for (const m of movs) {
-    if (m.tipo !== 'gasto' || m.fijoId || m.grupoId || m.traspasoId || !m.categoriaId || !m.nota.trim() || !enVentana(m, hoy, dias)) continue
+    if (!esGasto(m) || m.fijoId || m.grupoId || m.traspasoId || !m.categoriaId || !m.nota.trim() || !enVentana(m, hoy, dias)) continue
     const clave = `${normalizarConcepto(m.nota)}|${m.categoriaId}`
     grupos.set(clave, [...(grupos.get(clave) ?? []), m])
   }
@@ -211,7 +216,7 @@ export function agruparPorDia(movs: Movimiento[]): GrupoDia[] {
       fecha,
       movimientos,
       gastoNeto: movimientos.reduce(
-        (t, m) => t + (m.tipo === 'gasto' ? m.importe : m.tipo === 'devolucion' ? -m.importe : 0),
+        (t, m) => t + (esGasto(m) ? m.importe : m.tipo === 'devolucion' ? -m.importe : 0),
         0,
       ),
     }))

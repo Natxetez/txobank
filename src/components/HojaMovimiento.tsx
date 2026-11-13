@@ -155,6 +155,8 @@ function FormularioMovimiento({
   const [enviando, setEnviando] = useState(false)
   const [confirmarBorrado, setConfirmarBorrado] = useState(false)
   const [esFijo, setEsFijo] = useState(false)
+  // Inversión: un gasto que baja el saldo de la cuenta pero no cuenta como gasto del mes.
+  const [inversion, setInversion] = useState(base.tipo === 'gasto' && (base.inversion ?? false))
   // Grupo de gastos: solo en gastos. La hora se edita en las entradas de grupos.
   const [grupoId, setGrupoId] = useState<string | null>(
     base.tipo === undefined || base.tipo === 'gasto' ? (base.grupoId ?? null) : null,
@@ -169,6 +171,7 @@ function FormularioMovimiento({
   const tipoCat: TipoCategoria = tipoUi === 'ingreso' && !devolucion ? 'ingreso' : 'gasto'
   const esIngresoPuro = tipoMov === 'ingreso'
   const enGrupo = tipoMov === 'gasto' && grupoId !== null
+  const esInversion = tipoMov === 'gasto' && !enGrupo && inversion
   const grupo = enGrupo ? grupos.find((g) => g.id === grupoId) : undefined
   const catGrupo = grupo ? categorias.find((c) => c.id === grupo.categoriaId) : undefined
   const gruposVisibles = ordenarGrupos(grupos.filter((g) => !g.archivado || g.id === grupoId))
@@ -326,6 +329,7 @@ function FormularioMovimiento({
       grupoId: enGrupo ? grupoId : null,
       // Entradas de grupo: la hora elegida. Al editar un suelto se conserva la suya; uno nuevo lleva la actual.
       hora: enGrupo || editando ? hora || null : horaActual(),
+      inversion: esInversion,
     }
     const fallo = validarMovimiento(datos)
     if (fallo) return setError(fallo)
@@ -422,6 +426,7 @@ function FormularioMovimiento({
           cuentaDestinoId: destinoId,
           categoriaId: t.origen.categoriaId,
           categoriaDestinoId: t.destino.categoriaId,
+          inversion: false,
           diaMes: Number(fecha.slice(8)),
           cadaMeses: 1,
           desde: mes,
@@ -507,7 +512,7 @@ function FormularioMovimiento({
           </label>
         )}
 
-        {tipoUi === 'gasto' && (
+        {tipoUi === 'gasto' && !inversion && (
           <div className="frecuentes grupos-chips" aria-label="Grupos de gastos">
             {gruposVisibles.map((g) => {
               const cat = categorias.find((c) => c.id === g.categoriaId)
@@ -784,6 +789,21 @@ function FormularioMovimiento({
           />
         </label>
 
+        {tipoMov === 'gasto' && !enGrupo && (
+          <label className="casilla">
+            <input type="checkbox" checked={inversion} onChange={(e) => setInversion(e.target.checked)} />
+            <span>
+              Es inversión
+              {inversion && (
+                <span className="secundario pequeno bloque">
+                  Sale de la cuenta, pero no cuenta como gasto: el dinero sigue siendo tuyo en otro sitio. Recuerda
+                  actualizar su otro saldo.
+                </span>
+              )}
+            </span>
+          </label>
+        )}
+
         {!editando && !enGrupo && tipoMov !== 'devolucion' && (
           <label className="casilla">
             <input type="checkbox" checked={esFijo} onChange={(e) => setEsFijo(e.target.checked)} />
@@ -814,7 +834,9 @@ function FormularioMovimiento({
               ? 'Guardar cambios'
               : grupo
                 ? `Guardar en ${grupo.nombre}`
-                : ETIQUETA_GUARDAR[tipoMov]}
+                : esInversion
+                  ? 'Guardar inversión'
+                  : ETIQUETA_GUARDAR[tipoMov]}
         </button>
 
         {editando &&

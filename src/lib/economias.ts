@@ -54,6 +54,7 @@ export function mitadesDeTraspaso(
     mesImputado: null,
     grupoId: null,
     traspasoId,
+    inversion: false,
   }
   return {
     origen: {

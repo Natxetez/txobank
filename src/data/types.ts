@@ -85,6 +85,8 @@ export interface Movimiento {
    * Las dos mitades comparten este id y se crean, editan y borran juntas.
    */
   traspasoId: string | null
+  /** Solo en gastos: es una inversión. Baja el saldo de la cuenta, pero no cuenta como gasto del mes. */
+  inversion: boolean
 }
 
 /** Una mitad de un traspaso entre economías. */
@@ -160,6 +162,8 @@ export interface Fijo {
   categoriaId: string | null
   /** Solo en traspasos a otra economía: categoría de ingreso en la de destino. */
   categoriaDestinoId: string | null
+  /** Solo en gastos: sus pagos son inversiones (no cuentan como gasto del mes). */
+  inversion: boolean
   diaMes: number
   cadaMeses: number
   desde: Mes

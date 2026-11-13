@@ -28,6 +28,7 @@ export function traspasoDeCierre(
     mesImputado: null,
     grupoId: null,
     traspasoId: null,
+    inversion: false,
   }
 }
 

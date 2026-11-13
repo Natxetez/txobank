@@ -127,6 +127,7 @@ describe('sugerencias desde la media', () => {
     mesImputado: null,
     grupoId: null,
     traspasoId: null,
+    inversion: false,
     hora: null,
   })
 

@@ -24,9 +24,11 @@ export interface ResumenMes {
   /** Gasto neto por categoría de gasto. */
   porCategoria: Record<string, number>
   ingresosPorCategoria: Record<string, number>
+  /** Gastos marcados como inversión: no cuentan en nada de lo anterior. */
+  invertido: number
 }
 
-/** Suma de un mes natural. Los traspasos no cuentan; las devoluciones no son ingresos. */
+/** Suma de un mes natural. Los traspasos no cuentan, las inversiones van aparte y las devoluciones no son ingresos. */
 export function resumenMes(movs: Movimiento[], mes: Mes): ResumenMes {
   const r: ResumenMes = {
     ingresos: 0,
@@ -37,9 +39,14 @@ export function resumenMes(movs: Movimiento[], mes: Mes): ResumenMes {
     gastoVariable: 0,
     porCategoria: {},
     ingresosPorCategoria: {},
+    invertido: 0,
   }
   for (const m of movs) {
     if (m.tipo === 'traspaso' || mesDeCuenta(m) !== mes) continue
+    if (m.inversion) {
+      r.invertido += m.importe
+      continue
+    }
     if (m.tipo === 'ingreso') {
       r.ingresos += m.importe
       if (m.categoriaId) r.ingresosPorCategoria[m.categoriaId] = (r.ingresosPorCategoria[m.categoriaId] ?? 0) + m.importe
@@ -186,6 +193,8 @@ export interface IngresosGastos {
   objetivoAhorro: number
   /** Mayor de los dos totales (con pendientes): la escala común de las dos barras. */
   escala: number
+  /** Gastos marcados como inversión: no están en los gastos, pero salen de las cuentas. */
+  invertido: number
 }
 
 /** Ingresos frente a gastos del mes, para las barras de Inicio. */
@@ -205,6 +214,7 @@ export function ingresosFrenteAGastos(control: Control): IngresosGastos {
     ahorroPrevisto: ahorro + ingresosPendientes - control.fijosGastoPendiente,
     objetivoAhorro: control.objetivoAhorro,
     escala: Math.max(control.ingresosPrevistos, totalGastos),
+    invertido: resumen.invertido,
   }
 }
 

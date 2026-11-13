@@ -30,6 +30,7 @@ function mov(p: Partial<Movimiento>): Movimiento {
     mesImputado: null,
     grupoId: null,
     traspasoId: null,
+    inversion: false,
     hora: null,
     ...p,
   }
@@ -68,6 +69,7 @@ function fijo(p: Partial<Fijo> = {}): Fijo {
     hasta: null,
     activo: true,
     categoriaDestinoId: null,
+    inversion: false,
     ...p,
   }
 }
@@ -242,6 +244,7 @@ describe('calcularControl', () => {
       ahorroPrevisto: 76000,
       objetivoAhorro: 30000,
       escala: 150000,
+      invertido: 0,
     })
   })
 
@@ -366,5 +369,37 @@ describe('avisoTrasGasto', () => {
   it('destaca al superar el límite del mes', () => {
     const a = aviso(2000, 19000, 21000)
     expect(a.texto).toMatch(/superado el límite del mes/)
+  })
+})
+
+describe('inversiones', () => {
+  it('un gasto marcado como inversión no cuenta como gasto: va aparte, en invertido', () => {
+    const r = resumenMes(
+      [mov({ importe: 5000, categoriaId: 'comida' }), mov({ importe: 20000, categoriaId: 'otros', inversion: true })],
+      MES,
+    )
+    expect(r.gastos).toBe(5000)
+    expect(r.gastoNeto).toBe(5000)
+    expect(r.porCategoria).toEqual({ comida: 5000 })
+    expect(r.invertido).toBe(20000)
+  })
+
+  it('no resta del disponible y sale en ingresos frente a gastos', () => {
+    const c = calcularControl(
+      entrada({
+        presupuestos: [presupuesto(100000)],
+        movimientos: [mov({ importe: 10000 }), mov({ importe: 30000, inversion: true })],
+      }),
+    )
+    expect(c.disponibleSinPendientes).toBe(90000)
+    expect(ingresosFrenteAGastos(c).invertido).toBe(30000)
+  })
+
+  it('un fijo de inversión pendiente no cuenta en los fijos de gasto pendientes', () => {
+    const c = calcularControl(
+      entrada({ presupuestos: [presupuesto(100000)], fijos: [fijo({ importe: 20000, diaMes: 28, inversion: true })] }),
+    )
+    expect(c.fijosGastoPendiente).toBe(0)
+    expect(c.disponible).toBe(100000)
   })
 })

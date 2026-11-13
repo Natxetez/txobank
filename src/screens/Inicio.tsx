@@ -200,15 +200,15 @@ export function Inicio() {
         </>
       )}
 
-      {reco.visibles[0] && (
+      {reco.pendientes[0] && (
         <div className="bloque">
           <div className="bloque-cab">
             <h2>Para ti</h2>
             <Link to="/recomendaciones" className="enlace">
-              Ver todas{reco.total > 1 ? ` (${reco.total})` : ''}
+              Ver todas{reco.todas.length > 1 ? ` (${reco.todas.length})` : ''}
             </Link>
           </div>
-          <TarjetaRecomendacion recomendacion={reco.visibles[0]} onDescartar={() => reco.descartar(reco.visibles[0].id)} />
+          <TarjetaRecomendacion recomendacion={reco.pendientes[0]} onDescartar={() => reco.descartar(reco.pendientes[0].id)} />
         </div>
       )}
 

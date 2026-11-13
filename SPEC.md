@@ -190,6 +190,7 @@ PK `(economia_id, user_id)`. Usuarios con acceso a una economía además de su p
 | grupo_id | uuid null | FK grupos (`on delete set null`); solo en gastos |
 | hora | time null | hora del movimiento; la app la rellena con la hora actual al crearlo |
 | traspaso_id | uuid null | enlaza las dos mitades de un traspaso entre economías (solo gasto o ingreso) |
+| inversion | boolean | default false; solo en gastos: es una inversión (sección 6) |
 | creado | timestamptz | |
 
 Restricciones:
@@ -201,6 +202,7 @@ Restricciones:
 - `unique (fijo_id, fijo_mes)`: un fijo se paga como mucho una vez por mes. Los NULL no chocan, así que no afecta a los movimientos normales.
 - Que el tipo de la categoría encaje con el del movimiento se valida en la app.
 - CHECK: `traspaso_id` solo en gastos e ingresos.
+- CHECK: `inversion` solo en gastos (migración 006).
 - Índices en `(economia_id, fecha)` y en `traspaso_id`.
 
 ### fijos
@@ -214,6 +216,7 @@ Restricciones:
 | importe | bigint | importe previsto, en céntimos |
 | cuenta_id, cuenta_destino_id, categoria_id | | igual que en movimientos, salvo en los traspasos a otra economía |
 | categoria_destino_id | uuid null | solo en traspasos a otra economía: categoría de ingreso en la de destino |
+| inversion | boolean | default false; solo en gastos que no son traspasos a otra economía: sus pagos son inversiones |
 | dia_mes | int | 1 a 31: día habitual del cargo |
 | cada_meses | int | 1 mensual, 2 bimestral, 3 trimestral, 6 semestral, 12 anual; default 1 |
 | desde | date | primer mes en que toca; en los no mensuales marca también en qué meses tocan |
@@ -311,6 +314,8 @@ Es el corazón de la app. Toda la lógica va en `src/lib/` como funciones puras 
 
 **Gasto neto, fijo y variable.** Gasto neto = gastos − devoluciones del mes, total y por categoría. Se divide en **fijo** (pagos de fijos) y **variable** (el resto), que se muestran por separado en Inicio y en estadísticas. Las devoluciones no cuentan como ingresos.
 
+**Inversiones.** Un gasto se puede marcar como **inversión** (la transferencia a tu fondo o bróker): sale de la cuenta, así que su saldo baja, pero **no cuenta como gasto** en nada (gasto neto, categorías, presupuestos, estadísticas, recomendaciones, frecuentes ni grupos), porque el dinero sigue siendo mío en otro sitio. Su otro saldo se actualiza a mano. Lo invertido en el mes se ve aparte en ingresos frente a gastos ("Además has invertido 200 €"). Un fijo de gasto también puede ser una inversión (la aportación mensual): no cuenta en los fijos de gasto pendientes y sus pagos son inversiones.
+
 **Presupuestos por mes.**
 - Cada mes puede tener su propio presupuesto total y su propio presupuesto por categoría.
 - El presupuesto vigente de un mes es el último definido en ese mes o antes. Así, un mes nuevo hereda los del anterior sin copiar nada.
@@ -399,11 +404,12 @@ Barra inferior: **Inicio**, **Movimientos**, botón central **+**, **Estadístic
 4. Categorías como chips con emoji, las más usadas en los últimos 90 días primero. El último chip es **+ Nueva**: abre un mini formulario en la misma hoja (nombre, emoji opcional; el color se asigna solo) y, al guardarla, queda creada y seleccionada sin salir del formulario.
 5. Una línea compacta con fecha (Hoy), cuenta (la última usada) y concepto, más el mes para el que cuenta en los ingresos; cada elemento se toca para cambiarlo. El concepto se autocompleta con los anteriores y, al elegir uno, propone su categoría. En traspasos, cuenta de origen y de destino en lugar de categoría. Con varias economías, las cuentas salen agrupadas por economía: si el destino (o el origen) es de otra, es un **traspaso entre economías** y se piden la categoría de gasto en la de origen y la de ingreso en la de destino. Una de las dos cuentas tiene que ser de la economía activa.
 6. **Descripción** (opcional): texto libre aparte del concepto ("cumple de Javi con los del curro"). Se ve en las listas debajo del concepto y se busca junto a él.
-7. Interruptor **Es fijo** (sección 7).
+7. Interruptor **Es inversión** (solo en gastos que no van en un grupo; oculta los grupos): no cuenta como gasto (sección 6). El botón dice "Guardar inversión".
+7 bis. Interruptor **Es fijo** (sección 7).
 8. Botón **Guardar gasto** / **Guardar ingreso** / **Guardar devolución** / **Guardar traspaso**. Al guardar, la hoja se cierra y aparece el aviso descrito en la sección 6.
 - Editar abre la misma hoja con los datos y los botones **Duplicar** (copia con fecha de hoy) y **Eliminar** (con confirmación). Un traspaso entre economías se edita y se elimina entero (las dos mitades) desde cualquiera de las dos, y no se duplica.
 
-**Movimientos.** Lista del mes agrupada por día, con total diario. Los pagos de fijos llevan la etiqueta "Fijo"; las mitades de un traspaso entre economías, "Traspaso entre economías". Arriba, la sección **Grupos**: una fila plegada por grupo con entradas ese mes (nombre, nº de entradas, total) que al tocarla despliega sus entradas ("mar 14 · 09:35", descripción, importe). Las entradas de grupos no salen en la lista diaria ni en su total. Los filtros se aplican también a ellas. Filtros por cuenta, categoría, tipo y fijo/variable, y búsqueda en conceptos y descripciones. Deslizar a la izquierda para eliminar; tocar para editar.
+**Movimientos.** Lista del mes agrupada por día, con total diario. Los pagos de fijos llevan la etiqueta "Fijo"; las inversiones, "Inversión" (y no suman en el total diario); las mitades de un traspaso entre economías, "Traspaso entre economías". Arriba, la sección **Grupos**: una fila plegada por grupo con entradas ese mes (nombre, nº de entradas, total) que al tocarla despliega sus entradas ("mar 14 · 09:35", descripción, importe). Las entradas de grupos no salen en la lista diaria ni en su total. Los filtros se aplican también a ellas. Filtros por cuenta, categoría, tipo y fijo/variable, y búsqueda en conceptos y descripciones. Deslizar a la izquierda para eliminar; tocar para editar.
 
 **Presupuestos.** Selector de mes. Presupuesto total y una fila por categoría de gasto. Si el importe viene heredado se indica ("igual que en septiembre"). Al cambiar un importe, se pregunta **Solo este mes** o **Este mes y los siguientes** (sección 6). Botón **Sugerir a partir de mi media**, que propone importes con la media de 3 meses redondeada a 10 €. Se llega desde Inicio y desde Ajustes.
 
@@ -476,8 +482,9 @@ Se generan en la app a partir de mis datos, con reglas en funciones puras. Todos
 | Logros | Racha de 3 o más días sin gasto, tasa de ahorro por encima del objetivo, o varios meses seguidos ahorrando | "Llevas 4 meses seguidos ahorrando: este mes, un 22 % de tus ingresos." |
 
 - Cada recomendación es una tarjeta con título, explicación con cifras reales y, si tiene sentido, una acción (ver movimientos, crear el presupuesto sugerido con un toque, revisar fijos).
-- Orden: avisos, luego sugerencias, luego logros. Máximo 5 visibles.
-- Se pueden descartar hasta el mes siguiente (guardado en el dispositivo).
+- Orden: avisos, luego sugerencias, luego logros.
+- En Inicio sale solo la primera sin cerrar. **Al cerrarla ya no vuelve a Inicio**; sigue en Estadísticas → Recomendaciones, atenuada en "Ya vistas" (guardado en el dispositivo). Como cada una es de un mes, si el mes siguiente se repite con datos nuevos, vuelve a salir.
+- La lista completa de Recomendaciones enseña todas: primero las pendientes (que también se pueden cerrar) y después las ya vistas.
 - Las reglas que comparan con la media necesitan al menos 2 meses completos de datos. Mientras tanto: "Cuando tengas 2 meses de movimientos, aquí aparecerán más recomendaciones sobre tus gastos."
 
 ## 12. Diseño
@@ -518,7 +525,7 @@ Funciones puras en `src/lib/` con tests de Vitest:
 
 ## 14. Exportación CSV y copia de seguridad
 
-Todos los movimientos, ordenados por fecha. Columnas: fecha, hora, tipo, importe, cuenta, cuenta_destino, categoria, concepto, descripcion, grupo (nombre del grupo, si lo es), fijo (nombre del fijo, si lo es) y cuenta_para_mes. Ordenados por fecha y hora (en ingresos imputados a otro mes). Separador `;` y decimales con coma, para que Excel y Numbers en español lo abran bien. UTF-8 con BOM. En iPhone, compartir con la Web Share API (para guardarlo en Archivos); si no está disponible, descarga normal.
+Todos los movimientos, ordenados por fecha. Columnas: fecha, hora, tipo (`inversion` en los gastos marcados como inversión), importe, cuenta, cuenta_destino, categoria, concepto, descripcion, grupo (nombre del grupo, si lo es), fijo (nombre del fijo, si lo es) y cuenta_para_mes. Ordenados por fecha y hora (en ingresos imputados a otro mes). Separador `;` y decimales con coma, para que Excel y Numbers en español lo abran bien. UTF-8 con BOM. En iPhone, compartir con la Web Share API (para guardarlo en Archivos); si no está disponible, descarga normal.
 
 **Copia de seguridad.** El CSV es de la economía activa y solo lleva movimientos; la copia de seguridad lo lleva todo:
 
@@ -576,6 +583,8 @@ Nota: el plan gratuito de Supabase pausa los proyectos con poca actividad durant
 - La versión de la app (`package.json`) se muestra en el inicio de sesión y en Ajustes → Acerca de, con el commit del que se compiló.
 - Archivar una cuenta o un otro saldo lo deja a 0, para que el patrimonio cuadre siempre con el dinero que de verdad se tiene.
 - La verificación en dos pasos es opcional; si está activada, la exige el servidor, no solo la app. Si se pierde la app autenticadora, el factor se borra desde el panel de Supabase.
+- Un gasto marcado como inversión no cuenta como gasto (el patrimonio sigue siendo mío en otro sitio); el otro saldo se actualiza a mano.
+- Una recomendación cerrada no vuelve a Inicio; solo se ve en Estadísticas → Recomendaciones.
 - Ya no hay "Borrar todo": se quitó al validar la versión. Se pueden borrar economías (salvo la única que quede) desde Ajustes → Economías.
 - La copia de seguridad la descarga y guarda el usuario (no hay copias automáticas, porque no hay servidor). Restaurar siempre añade economías nuevas, nunca sobrescribe.
 - Todo pertenece a una **economía**; un usuario puede tener varias y cambiar de una a otra. Cada una tiene sus propias categorías, presupuestos y ajustes. De momento solo entra su propietario, pero la base de datos está preparada para compartirlas.

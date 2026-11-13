@@ -1,6 +1,7 @@
 // Estadísticas (SPEC.md, sección 10): periodos, resúmenes, series de los gráficos, calendario y rachas.
 import type { ActualizacionSaldo, Cuenta, Fecha, Mes, Movimiento, OtroSaldo, Presupuesto } from '../data/types'
 import { resumenMes } from './control'
+import { esGasto } from './movimientos'
 import { diaSemana, diasDelMes, diaDeFecha, finDeMes, fechaEnMes, mesDeFecha, mesesEntre, sumarDias, sumarMeses } from './meses'
 import { mediaMensual, presupuestoVigente } from './presupuestos'
 import { totalOtrosSaldosEnFecha } from './patrimonio'
@@ -227,8 +228,8 @@ function acumuladoPorDia(movs: Movimiento[], mes: Mes): number[] {
   const n = diasDelMes(mes)
   const porDia = new Array<number>(n).fill(0)
   for (const m of movs) {
-    if ((m.tipo !== 'gasto' && m.tipo !== 'devolucion') || mesDeFecha(m.fecha) !== mes) continue
-    porDia[diaDeFecha(m.fecha) - 1] += m.tipo === 'gasto' ? m.importe : -m.importe
+    if ((!esGasto(m) && m.tipo !== 'devolucion') || mesDeFecha(m.fecha) !== mes) continue
+    porDia[diaDeFecha(m.fecha) - 1] += esGasto(m) ? m.importe : -m.importe
   }
   let acumulado = 0
   return porDia.map((d) => (acumulado += d))
@@ -271,7 +272,7 @@ export function serieRitmo(movs: Movimiento[], mes: Mes, hoy: Fecha, fijosGastoP
 function variablePorFecha(movs: Movimiento[]): Map<Fecha, number> {
   const mapa = new Map<Fecha, number>()
   for (const m of movs) {
-    if (m.tipo === 'gasto' && !m.fijoId) mapa.set(m.fecha, (mapa.get(m.fecha) ?? 0) + m.importe)
+    if (esGasto(m) && !m.fijoId) mapa.set(m.fecha, (mapa.get(m.fecha) ?? 0) + m.importe)
     else if (m.tipo === 'devolucion') mapa.set(m.fecha, (mapa.get(m.fecha) ?? 0) - m.importe)
   }
   return mapa
@@ -353,7 +354,7 @@ export function detalleCategoria(
 
   const desde = `${meses[0].slice(0, 7)}-01`
   const gastos = movs.filter(
-    (m) => m.tipo === 'gasto' && m.categoriaId === categoriaId && m.fecha >= desde && m.fecha <= finDeMes(mesFin),
+    (m) => esGasto(m) && m.categoriaId === categoriaId && m.fecha >= desde && m.fecha <= finDeMes(mesFin),
   )
   const total = gastos.reduce((t, m) => t + m.importe, 0)
   return {

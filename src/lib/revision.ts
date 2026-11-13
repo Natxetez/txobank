@@ -6,6 +6,7 @@ import { calendarioGasto } from './estadisticas'
 import type { FijoDelMes } from './fijos'
 import { mesDeFecha } from './meses'
 import { mediaMensual } from './presupuestos'
+import { esGasto } from './movimientos'
 
 export interface Revision {
   mes: Mes
@@ -54,7 +55,7 @@ export function calcularRevision(e: Entrada): Revision {
   })
   const media = mediaMensual(e.movimientos, e.mes)
   const gastosDelMes = e.movimientos
-    .filter((m) => m.tipo === 'gasto' && mesDeFecha(m.fecha) === e.mes)
+    .filter((m) => esGasto(m) && mesDeFecha(m.fecha) === e.mes)
     .sort((a, b) => b.importe - a.importe)
 
   return {
