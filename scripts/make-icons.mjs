@@ -1,12 +1,10 @@
-// Genera los iconos PNG (una "T" blanca sobre degradado menta, con un punto ámbar) sin dependencias.
+// Genera los iconos PNG (una "T" blanca sobre tinta, con un punto menta) sin dependencias.
 import { deflateSync } from 'node:zlib'
 import { writeFileSync } from 'node:fs'
 
-const MENTA = [0x14, 0xb8, 0x85]
-const VERDE = [0x06, 0x61, 0x47]
+const TINTA = [0x14, 0x18, 0x15]
 const BLANCO = [0xff, 0xff, 0xff]
-const AMBAR = [0xff, 0xb5, 0x47]
-const mezcla = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
+const MENTA = [0x3d, 0xd6, 0xa3]
 
 function crc32(buf) {
   let c, crc = 0xffffffff
@@ -35,8 +33,8 @@ function png(size) {
   const inside = (r, x, y) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1
   const color = (x, y) => {
     if (inside(bar, x, y) || inside(stem, x, y)) return BLANCO
-    if ((x - punto.cx) ** 2 + (y - punto.cy) ** 2 <= punto.r ** 2) return AMBAR
-    return mezcla(MENTA, VERDE, Math.min(1, (x + y) / 2))
+    if ((x - punto.cx) ** 2 + (y - punto.cy) ** 2 <= punto.r ** 2) return MENTA
+    return TINTA
   }
   // Supermuestreo 4×4 para suavizar los bordes.
   const S = 4

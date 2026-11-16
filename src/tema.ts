@@ -3,7 +3,7 @@ export type Tema = 'sistema' | 'claro' | 'oscuro'
 
 const CLAVE = 'txobank.tema'
 /** Color de la barra del sistema en cada tema (igual que el fondo de la app). */
-const COLOR_BARRA = { claro: '#F3F7F5', oscuro: '#0C1411' }
+const COLOR_BARRA = { claro: '#F8F8F6', oscuro: '#0F1110' }
 
 export function leerTema(): Tema {
   try {

@@ -342,7 +342,7 @@ Es el corazón de la app. Toda la lógica va en `src/lib/` como funciones puras 
 
 **Aviso al guardar.** El aviso que aparece tras guardar un gasto incluye el estado de su categoría si tiene presupuesto ("Comida: 172 € de 200 €") y lo destaca si con ese gasto se supera el 80 % o el 100 % de la categoría o del límite del mes. Mantiene el botón Deshacer.
 
-**Revisión mensual.** Al abrir la app en un mes nuevo, aparece en Inicio la tarjeta "Tu resumen de septiembre". Abre una pantalla con: gasto neto frente al límite (fijo y variable), ahorro frente al objetivo, categorías que se pasaron del presupuesto, fijos que quedaron sin marcar, los 3 mayores gastos, comparación con la media de 3 meses y días sin gasto. Acciones: ajustar los presupuestos del mes nuevo (con valores sugeridos a partir de la media de 3 meses, redondeados a 10 €) y revisar fijos. Se marca como vista en el dispositivo y las revisiones pasadas quedan accesibles desde Estadísticas.
+**Revisión mensual.** Al empezar un mes nuevo, aparece arriba en Estadísticas "Tu resumen de septiembre" (con un punto de aviso en la pestaña). Abre una pantalla con: gasto neto frente al límite (fijo y variable), ahorro frente al objetivo, categorías que se pasaron del presupuesto, fijos que quedaron sin marcar, los 3 mayores gastos, comparación con la media de 3 meses y días sin gasto. Acciones: ajustar los presupuestos del mes nuevo (con valores sugeridos a partir de la media de 3 meses, redondeados a 10 €) y revisar fijos. Se marca como vista en el dispositivo y las revisiones pasadas quedan accesibles desde Estadísticas.
 
 ## 7. Gastos fijos
 
@@ -381,20 +381,18 @@ Barra inferior: **Inicio**, **Movimientos**, botón central **+**, **Estadístic
    - Gasto: Comida 🛒, Casa 🏠, Transporte 🚌, Ocio 🎉, Salud 💊, Compras 🛍️, Suscripciones 🔁, Otros 📦.
    - Ingreso: Nómina 💼, Otros ingresos ➕.
 
-**Inicio.**
-- Arriba, la **economía activa** (punto de color y nombre). Al tocarla, una hoja para cambiar a otra, crear una nueva o ir a Ajustes → Economías.
+**Inicio.** Solo lo del día a día; el resto tiene su pantalla.
+- Arriba, en una línea, la **economía activa** (punto de color y nombre; al tocarla, una hoja para cambiar a otra, crear una nueva o ir a Ajustes → Economías) y el ojo del **modo discreto** (sustituye todos los importes por "•••" hasta que se vuelve a tocar; recordado en el dispositivo).
 - Selector de mes (‹ septiembre ›).
-- Cifra protagonista (solo con presupuesto total): **disponible** ("Te quedan 412 €") con el disponible por día debajo ("27 € al día durante 15 días") y el color del estado. Debajo, una barra de gasto neto frente al límite, con la parte fija y la variable diferenciadas.
-- **Ingresos frente a gastos** (sección 6): debajo de la cifra protagonista o, sin presupuesto, en su lugar.
-- Icono de ojo para el **modo discreto**: sustituye todos los importes de la app por "•••" hasta que se vuelve a tocar (recordado en el dispositivo).
-- Cifra protagonista sobre una tarjeta con el color del estado (menta, ámbar o rojo), con "Tras los cargos pendientes" debajo cuando los hay (sección 6).
-- **Próximos cargos** (en el mes actual): tarjetas deslizables con los fijos de los próximos 10 días y los que se esperaban ya (sección 7).
-- Tarjeta de revisión mensual, cuando toque.
-- **Fijos del mes**: resumen ("4 de 7 pagados: 620 € de 740 €") y lista con los pendientes primero; los que ya deberían haberse cobrado, destacados. Cada pendiente tiene sus botones **Pagado**, **Cambiar fecha** y **Omitir**; al final, **Añadir fijo**.
-- Presupuestos del mes por categoría: una barra por categoría. Normal hasta el 80 %, aviso del 80 al 100 %, superado a partir del 100 %. Tocar abre la pantalla de Presupuestos.
-- La recomendación más importante del momento (enlace a todas).
-- **Patrimonio** = saldo de las cuentas + otros saldos activos. Al tocarlo se despliegan el subtotal y la lista de cuentas (tocar una abre sus movimientos) y el subtotal y la lista de otros saldos, con cuándo se actualizó cada uno. Con varias economías, al final, **Todas tus economías**: el patrimonio de cada una y la suma.
+- Cifra protagonista (solo con presupuesto total): **disponible** ("Te quedan 412 €"), el disponible por día ("27 € al día durante 15 días"), "Tras los cargos pendientes" cuando los hay (sección 6), el estado y la barra de gasto frente al límite.
+- **Ingresos frente a gastos** (sección 6), sin notas: el ahorro ("Ahorras 450 €"), las dos barras y su leyenda (fijos, variables, por cobrar, por pagar, invertido). Sin presupuesto ocupa el sitio de la cifra protagonista, con la media de 3 meses y un enlace para poner presupuesto.
+- **Próximos cargos** (en el mes actual): lista compacta con los fijos de los próximos 10 días y los que se esperaban ya, cada uno con su botón **Pagado** (o **Adelantar**) (sección 7).
+- Presupuestos del mes por categoría, si hay: una barra por categoría. Normal hasta el 80 %, aviso del 80 al 100 %, superado a partir del 100 %. Tocar abre Presupuestos.
+- Una fila **Fijos del mes** ("4 de 7 pagados · 620 € de 740 €") que abre la pantalla de fijos del mes, donde está la lista completa con sus acciones (**Pagado**, **Cambiar fecha**, **Omitir**, **Añadir fijo**) y los pagos adelantados o tarde.
 - Últimos 5 movimientos.
+- Fuera de Inicio desde la 2.0: el **patrimonio** y la **revisión mensual** pasan a Estadísticas; las **recomendaciones**, a Estadísticas → Recomendaciones (con un punto de aviso en la pestaña).
+
+**Patrimonio** (en Estadísticas) = saldo de las cuentas + otros saldos activos. Al tocarlo se despliegan el subtotal y la lista de cuentas (tocar una abre sus movimientos) y el subtotal y la lista de otros saldos, con cuándo se actualizó cada uno. Con varias economías, al final, **Todas tus economías**: el patrimonio de cada una y la suma.
 
 **Nuevo movimiento** (hoja que sube desde abajo; es la pantalla más importante de la app):
 1. Tipo: Gasto / Ingreso / Traspaso (control segmentado; Gasto por defecto). En Ingreso, un interruptor **Es una devolución** cambia las categorías por las de gasto y lo guarda como devolución.
@@ -413,7 +411,7 @@ Barra inferior: **Inicio**, **Movimientos**, botón central **+**, **Estadístic
 
 **Presupuestos.** Selector de mes. Presupuesto total y una fila por categoría de gasto. Si el importe viene heredado se indica ("igual que en septiembre"). Al cambiar un importe, se pregunta **Solo este mes** o **Este mes y los siguientes** (sección 6). Botón **Sugerir a partir de mi media**, que propone importes con la media de 3 meses redondeada a 10 €. Se llega desde Inicio y desde Ajustes.
 
-**Estadísticas.** Ver sección 10. Incluye el acceso a todas las recomendaciones y a las revisiones mensuales pasadas.
+**Estadísticas.** Ver sección 10. Arriba, **Tu resumen de octubre** (cuando toca la revisión mensual) y **Recomendaciones** (con cuántas hay nuevas); después, los datos del periodo, y el bloque de **Patrimonio** antes de su evolución. Incluye las revisiones mensuales pasadas.
 
 **Ajustes.**
 - Arriba, **Economías**: en cuál estoy y cuántas tengo. Lista con **Entrar** en otra, crear (y entrar en ella con su asistente), cambiar nombre y color, y borrar (escribiendo su nombre; no se puede borrar la única). El resto de Ajustes son de la economía activa ("Ajustes de Casa").
@@ -483,29 +481,33 @@ Se generan en la app a partir de mis datos, con reglas en funciones puras. Todos
 
 - Cada recomendación es una tarjeta con título, explicación con cifras reales y, si tiene sentido, una acción (ver movimientos, crear el presupuesto sugerido con un toque, revisar fijos).
 - Orden: avisos, luego sugerencias, luego logros.
-- En Inicio sale solo la primera sin cerrar. **Al cerrarla ya no vuelve a Inicio**; sigue en Estadísticas → Recomendaciones, atenuada en "Ya vistas" (guardado en el dispositivo). Como cada una es de un mes, si el mes siguiente se repite con datos nuevos, vuelve a salir.
+- Desde la 2.0 no salen en Inicio: se ven en Estadísticas → Recomendaciones, y la pestaña Estadísticas lleva un punto mientras haya alguna sin cerrar. **Al cerrarla** pasa a "Ya vistas", atenuada (guardado en el dispositivo). Como cada una es de un mes, si el mes siguiente se repite con datos nuevos, vuelve a salir.
 - La lista completa de Recomendaciones enseña todas: primero las pendientes (que también se pueden cerrar) y después las ya vistas.
 - Las reglas que comparan con la media necesitan al menos 2 meses completos de datos. Mientras tanto: "Cuando tengas 2 meses de movimientos, aquí aparecerán más recomendaciones sobre tus gastos."
 
 ## 12. Diseño
 
-Objetivo: que dé gusto abrirla cada día, con aspecto de app nativa de iPhone y una identidad propia: **menta y tinta**.
+Objetivo (desde la 2.0): limpia y minimalista, con aspecto de app nativa de iPhone. Identidad **papel y tinta**: fondo liso, texto casi negro y un solo acento, la menta.
 
-- **Tipografía**: la del sistema. Cifras con `ui-rounded` (SF Pro Rounded en iPhone) y cifras tabulares; texto con `system-ui`. Los importes grandes, empezando por el disponible de Inicio, son el elemento visual principal.
-- **Paleta clara**: fondo `#F3F7F5`, superficie `#FFFFFF`, superficie secundaria (campos, segmentados) `#E9F0EC`, texto `#12201A`, texto secundario `#5E6E66`, principal menta `#12B886` (menta legible para texto `#087F5B`), acento ámbar `#FFB547` (destacados y gasto variable), aviso `#F08C00`, peligro `#E03131`. Botón principal en tinta (`#12201A`, texto blanco).
-- **Paleta oscura** (según el sistema, o elegida en Ajustes → Apariencia, que pone `data-tema` en `<html>`): fondo `#0C1411`, superficie `#15201B`, superficie secundaria `#1D2A24`, texto `#E6EEE9`, secundario `#93A39A`, principal `#38D9A9`, ámbar `#FFC266`. Botón principal en menta con texto oscuro.
-- **Cifra protagonista**: tarjeta con degradado según el estado (menta si va bien, ámbar si va ajustado, rojo si se pasa) y texto blanco. Sin límite no hay cifra protagonista: la sustituye ingresos frente a gastos.
-- **Barra inferior** flotante y translúcida, con iconos de trazo (SVG en línea, sin librerías) y el botón **+** central con el degradado menta.
-- Tarjetas y listas con esquinas de 18 px y sombra suave; categorías con su emoji sobre un cuadrado redondeado de su color suavizado; interruptores estilo iOS.
-- **Estados del mes**: bien en verde principal, ajustado en aviso, pasado en peligro. Siempre acompañados de texto, no solo de color.
-- **Fijos**: etiqueta discreta "Fijo" en los movimientos y un icono claro para cada estado (pendiente, se esperaba ya, pagado, omitido).
-- **Icono**: una "T" blanca con un punto ámbar ("T.") sobre degradado menta, sencilla y legible en tamaño pequeño. Versiones de 180 px (iPhone) y de 192 y 512 px (PWA), generadas con `scripts/make-icons.mjs`.
-- **Categorías**: paleta de 10 colores armónicos con la anterior, asignados en orden al crear.
+- **Principios**: sin degradados ni sombras (solo las hojas inferiores llevan una sombra suave); los bloques se separan con aire y con líneas finas de 1 px, no con tarjetas; un solo color de acento, y ámbar y rojo solo para avisos y gasto variable.
+- **Tipografía**: la del sistema. Cifras con `ui-rounded` (SF Pro Rounded en iPhone) y cifras tabulares; texto con `system-ui`. La cifra grande de Inicio es el elemento visual principal. Los títulos de bloque son etiquetas pequeñas en mayúsculas y gris ("PRÓXIMOS CARGOS"), no titulares.
+- **Paleta clara**: fondo `#F8F8F6`, superficie (hojas, campos al escribir) `#FFFFFF`, superficie secundaria (campos, segmentados, fondos de barra) `#EEEEEB`, texto `#141815`, secundario `#6B726D`, línea `rgba(20,24,21,0.1)`, menta `#0F9F74` (para texto `#087559`), ámbar `#F0A43A`, aviso `#D97706`, peligro `#D23C3C`. Botón principal en tinta (`#141815`, texto blanco).
+- **Paleta oscura** (según el sistema, o elegida en Ajustes → Apariencia, que pone `data-tema` en `<html>`): fondo `#0F1110`, superficie `#181B19`, superficie secundaria `#232724`, texto `#ECEEED`, secundario `#9AA19C`, menta `#3DD6A3`, ámbar `#F5B955`. Botón principal en tinta clara (`#ECEEED`) con texto oscuro.
+- **Ingresos frente a gastos**: colores propios validados para daltonismo (ingresos menta, gasto fijo azul, variable ámbar); lo pendiente, rayado.
+- **Cifra protagonista**: sin tarjeta de color. "Te quedan" en gris, la cifra grande en tinta (en rojo si te has pasado), el estado como texto con un punto de color arriba a la derecha ("● Vas bien") y una barra fina de gasto (fijo en tinta, variable en ámbar) frente al límite.
+- **Listas**: a todo el ancho, con líneas finas entre filas y arriba y abajo; sin fondo ni esquinas.
+- **Categorías**: solo su emoji, sin círculo de color. Los iconos de línea (Ajustes, filas sin emoji) en gris.
+- **Barra inferior**: plana y pegada abajo, con una línea fina encima y fondo translúcido; la pestaña activa en tinta; el botón **+** es un círculo de tinta. Un punto menta en Estadísticas avisa de recomendaciones nuevas o del resumen del mes pendiente.
+- **Chips y botones secundarios**: con borde fino y sin relleno; el activo, en tinta.
+- **Estados del mes**: bien en menta, ajustado en ámbar, pasado en rojo. Siempre acompañados de texto, no solo de color.
+- **Fijos**: etiqueta discreta "Fijo" (con borde, sin relleno) en los movimientos y un icono para cada estado (pendiente, se esperaba ya, pagado, omitido), sin círculo de fondo.
+- **Icono**: una "T" blanca con un punto ("T.") sobre fondo liso, sencilla y legible en tamaño pequeño. Versiones de 180 px (iPhone) y de 192 y 512 px (PWA), generadas con `scripts/make-icons.mjs`. En el inicio de sesión, la misma marca en tinta con el punto menta.
+- **Categorías nuevas**: paleta de 10 colores, asignados en orden al crear (se usan en gráficos y puntos).
 - Ingresos y devoluciones en verde; gastos en el color de texto normal (no todo en rojo).
 - Formularios como hojas inferiores; zonas táctiles de al menos 44 px; campos de al menos 16 px para que iOS no haga zoom.
 - Respetar las zonas seguras del iPhone (notch y barra inferior) y la barra de estado en modo app instalada.
-- Animaciones solo como respuesta a acciones (abrir hoja, guardar, marcar pagado, deshacer), respetando "reducir movimiento".
-- Estados vacíos que inviten a actuar ("Aún no hay gastos este mes. Añade el primero con +").
+- Animaciones mínimas y solo como respuesta a acciones (abrir hoja, guardar, deshacer), respetando "reducir movimiento".
+- Estados vacíos en una línea de texto que invite a actuar ("Aún no hay gastos este mes. Añade el primero con +").
 
 ## 13. Lógica y tests
 
@@ -584,7 +586,8 @@ Nota: el plan gratuito de Supabase pausa los proyectos con poca actividad durant
 - Archivar una cuenta o un otro saldo lo deja a 0, para que el patrimonio cuadre siempre con el dinero que de verdad se tiene.
 - La verificación en dos pasos es opcional; si está activada, la exige el servidor, no solo la app. Si se pierde la app autenticadora, el factor se borra desde el panel de Supabase.
 - Un gasto marcado como inversión no cuenta como gasto (el patrimonio sigue siendo mío en otro sitio); el otro saldo se actualiza a mano.
-- Una recomendación cerrada no vuelve a Inicio; solo se ve en Estadísticas → Recomendaciones.
+- Desde la 2.0, las recomendaciones solo se ven en Estadísticas → Recomendaciones; al cerrarlas pasan a "Ya vistas".
+- 2.0: diseño "papel y tinta" (sección 12) e Inicio solo con lo del día a día (sección 8).
 - Ya no hay "Borrar todo": se quitó al validar la versión. Se pueden borrar economías (salvo la única que quede) desde Ajustes → Economías.
 - La copia de seguridad la descarga y guarda el usuario (no hay copias automáticas, porque no hay servidor). Restaurar siempre añade economías nuevas, nunca sobrescribe.
 - Todo pertenece a una **economía**; un usuario puede tener varias y cambiar de una a otra. Cada una tiene sus propias categorías, presupuestos y ajustes. De momento solo entra su propietario, pero la base de datos está preparada para compartirlas.

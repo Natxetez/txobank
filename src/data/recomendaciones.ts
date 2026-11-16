@@ -2,7 +2,8 @@ import { useCallback, useMemo, useState } from 'react'
 import { useFmt } from '../components/Discreto'
 import { generarRecomendaciones } from '../lib/recomendaciones'
 import type { Recomendacion } from '../lib/recomendaciones'
-import { hoyISO } from '../lib/meses'
+import { mesDeCuenta } from '../lib/control'
+import { hoyISO, mesActual, sumarMeses } from '../lib/meses'
 import { useFijos, useOmitidos, usePresupuestos, useTodosMovimientos } from './consultas'
 import { useAjustes, useCategorias } from './hooks'
 
@@ -80,6 +81,14 @@ export function useRecomendaciones(): EstadoRecomendaciones {
     faltanDatos: resultado?.faltanDatos ?? false,
     descartar,
   }
+}
+
+/** El mes anterior, si su resumen está pendiente (tuvo movimientos y aún no se ha visto); si no, null. */
+export function useRevisionPendiente(): string | null {
+  const todos = useTodosMovimientos()
+  const anterior = sumarMeses(mesActual(), -1)
+  if (revisionVista(anterior)) return null
+  return (todos.data ?? []).some((m) => mesDeCuenta(m) === anterior) ? anterior : null
 }
 
 const claveRevision = (mes: string) => `txobank.revision.${mes.slice(0, 7)}`

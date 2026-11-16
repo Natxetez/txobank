@@ -4,6 +4,7 @@ import { AvisosProvider } from '../components/Avisos'
 import { MovimientoProvider, useHojaMovimiento } from '../components/ContextoMovimiento'
 import { Icono } from '../components/Icono'
 import { useMovimientos } from '../data/hooks'
+import { useRecomendaciones, useRevisionPendiente } from '../data/recomendaciones'
 import { hoyISO, sumarDias } from '../lib/meses'
 import { Ajustes } from './ajustes/Ajustes'
 import { AjustesAhorro } from './ajustes/AjustesAhorro'
@@ -46,6 +47,10 @@ function Estructura() {
   // Se cargan ya los últimos 90 días para que la hoja de nuevo movimiento abra con frecuentes y sugerencias.
   const hoy = hoyISO()
   useMovimientos(sumarDias(hoy, -90), hoy)
+  // Un punto en Estadísticas cuando hay recomendaciones nuevas o el resumen del mes pasado está pendiente.
+  const reco = useRecomendaciones()
+  const revision = useRevisionPendiente()
+  const avisoEstadisticas = reco.pendientes.length > 0 || revision !== null
 
   return (
     <div className="shell">
@@ -87,9 +92,10 @@ function Estructura() {
         <button className="mas" aria-label="Nuevo movimiento" onClick={() => hoja.abrirNuevo()}>
           <Icono nombre="mas" />
         </button>
-        <NavLink to="/estadisticas">
+        <NavLink to="/estadisticas" aria-label={avisoEstadisticas ? 'Estadísticas (hay novedades)' : undefined}>
           <Icono nombre="estadisticas" />
           Estadísticas
+          {avisoEstadisticas && <span className="punto-aviso" aria-hidden="true" />}
         </NavLink>
         <NavLink to="/ajustes">
           <Icono nombre="ajustes" />

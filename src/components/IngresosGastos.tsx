@@ -49,7 +49,13 @@ export function IngresosGastos({ control, sinPresupuesto = false, mediaTres = nu
               {tramo('ingreso', r.ingresos, r.escala)}
               {tramo('ingreso pendiente', r.ingresosPendientes, r.escala)}
             </div>
-            {r.ingresosPendientes > 0 && <p className="ig-nota">+{fmt(r.ingresosPendientes)} de fijos por cobrar</p>}
+            {r.ingresosPendientes > 0 && (
+              <div className="ig-leyenda">
+                <span>
+                  <i className="ig-punto ingreso pendiente" /> Por cobrar {fmt(r.ingresosPendientes)}
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="ig-fila">
@@ -82,33 +88,17 @@ export function IngresosGastos({ control, sinPresupuesto = false, mediaTres = nu
                   <i className="ig-punto fijo pendiente" /> Por pagar {fmt(r.gastosPendientes)}
                 </span>
               )}
+              {r.invertido > 0 && <span>Invertido {fmt(r.invertido)}</span>}
             </div>
           </div>
-
-          {(r.ingresosPendientes > 0 || r.gastosPendientes > 0) && (
-            <p className="ig-nota">
-              Con lo que falta de los fijos, {r.ahorroPrevisto >= 0 ? `ahorrarás ${fmt(r.ahorroPrevisto)}` : `gastarás ${fmt(-r.ahorroPrevisto)} más de lo que ingresas`}.
-            </p>
-          )}
-          {r.invertido > 0 && (
-            <p className="ig-nota">
-              Además has invertido {fmt(r.invertido)}: sale de tus cuentas, pero no cuenta como gasto.
-            </p>
-          )}
-          {r.objetivoAhorro > 0 && (
-            <p className={r.ahorroPrevisto >= r.objetivoAhorro ? 'ig-nota ok' : 'ig-nota'}>
-              Tu objetivo de ahorro es {fmt(r.objetivoAhorro)}
-              {r.ahorroPrevisto >= r.objetivoAhorro ? ': vas camino de cumplirlo.' : '.'}
-            </p>
-          )}
         </>
       )}
 
       {sinPresupuesto && (
         <p className="ig-nota">
-          {mediaTres !== null ? `Tu gasto medio de los 3 meses anteriores es ${fmt(Math.round(mediaTres))}. ` : ''}
+          {mediaTres !== null ? `Media de 3 meses: ${fmt(Math.round(mediaTres))}. ` : ''}
           <Link to="/presupuestos" className="enlace-texto">
-            Ponle un presupuesto al mes
+            Pon un presupuesto
           </Link>{' '}
           para ver cuánto te queda.
         </p>

@@ -28,6 +28,8 @@ import {
   useTodosMovimientos,
 } from '../data/consultas'
 import { useEconomia } from '../data/EconomiaContext'
+import { useRecomendaciones, useRevisionPendiente } from '../data/recomendaciones'
+import { BloquePatrimonio } from '../components/BloquePatrimonio'
 import { useAjustes, useCategorias, useCuentas } from '../data/hooks'
 import type { Categoria, Movimiento } from '../data/types'
 import { objetivoAhorro } from '../lib/control'
@@ -160,6 +162,8 @@ export default function Estadisticas() {
   )
   const serie = verTodas ? (patrimonioTodas ?? []) : patrimonio
   const conOtrosSaldos = serie.some((p) => p.otros !== 0)
+  const reco = useRecomendaciones()
+  const revisionPendiente = useRevisionPendiente()
 
   const fijosPendientes = control
     ? control.control.fijosMes
@@ -203,6 +207,33 @@ export default function Estadisticas() {
   return (
     <section className="pantalla ancho estadisticas">
       <h1>Estadísticas</h1>
+
+      <nav className="lista" aria-label="Resumen y recomendaciones">
+        {revisionPendiente && (
+          <Link to={`/revision/${revisionPendiente.slice(0, 7)}`} className="fila">
+            <span className="fila-texto">
+              <span>Tu resumen de {nombreMes(revisionPendiente)}</span>
+              <span className="secundario pequeno">Cómo fue el mes, qué ajustar y qué revisar</span>
+            </span>
+            <span className="punto" style={{ background: 'var(--principal)' }} aria-label="Nuevo" />
+            <Icono nombre="derecha" className="chevron" />
+          </Link>
+        )}
+        <Link to="/recomendaciones" className="fila">
+          <span className="fila-texto">
+            <span>Recomendaciones</span>
+            <span className="secundario pequeno">
+              {reco.pendientes.length > 0
+                ? `${reco.pendientes.length} ${reco.pendientes.length === 1 ? 'nueva' : 'nuevas'}`
+                : 'Nada nuevo'}
+            </span>
+          </span>
+          {reco.pendientes.length > 0 && (
+            <span className="punto" style={{ background: 'var(--principal)' }} aria-label="Hay nuevas" />
+          )}
+          <Icono nombre="derecha" className="chevron" />
+        </Link>
+      </nav>
 
       <div className="pestanas" role="tablist" aria-label="Periodo">
         {PERIODOS.map((p) => (
@@ -253,9 +284,6 @@ export default function Estadisticas() {
         </div>
       </div>
 
-      <Link to="/recomendaciones" className="enlace">
-        Ver todas las recomendaciones
-      </Link>
 
       <Tarjeta titulo="Ritmo del mes">
         <div className="alto-grafico">
@@ -389,6 +417,8 @@ export default function Estadisticas() {
           <span className="l l-ahorro">Ahorro</span>
         </p>
       </Tarjeta>
+
+      <BloquePatrimonio />
 
       <Tarjeta titulo="Evolución del patrimonio">
         {variasEconomias && (
