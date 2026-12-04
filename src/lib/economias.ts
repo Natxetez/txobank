@@ -55,6 +55,7 @@ export function mitadesDeTraspaso(
     grupoId: null,
     traspasoId,
     inversion: false,
+    etiquetas: [],
   }
   return {
     origen: {

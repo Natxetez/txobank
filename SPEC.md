@@ -5,7 +5,7 @@
 ## 1. Principios
 
 - **Control del mes**: la app responde siempre, de un vistazo, a dos preguntas: *¿cuánto me queda para gastar este mes?* y *¿voy bien?*
-- **Sencilla**: apuntar un gasto normal en menos de 5 segundos. Una acción principal por pantalla.
+- **Sencilla**: apuntar un gasto normal en menos de 5 segundos. Una acción principal por pantalla y **una pregunta por pantalla** (desde la 3.0): mejor más pantallas, cada una con poco, que pocas con mucho. Lo de cada día, a la vista; el detalle, a un toque.
 - **Atractiva y pensada para el móvil**: se diseña primero para iPhone; en pantallas grandes es una columna centrada.
 - **Portable**: hoy usa Supabase, pero la base de datos debe poder cambiarse sin tocar las pantallas (sección 4).
 - **Alojada en GitHub Pages**: solo archivos estáticos, sin servidor propio.
@@ -23,7 +23,8 @@
 - Categorías de gasto e ingreso editables, que también se pueden crear al vuelo mientras apunto un movimiento.
 - Control del mes (sección 6): meses naturales, límite del mes, disponible total y por día, objetivo de ahorro, presupuestos que pueden ser distintos cada mes (total y por categoría), avisos al guardar y revisión mensual. Los ingresos pueden contar para el mes anterior o el siguiente al de su fecha.
 - Gastos fijos separados de los variables (sección 7): cada mes, lista de fijos que marco como pagados el día que me los cobran, con periodicidad mensual, trimestral, anual, etc., y su coste anual a la vista.
-- Entrada rápida: gastos frecuentes con un toque, autocompletado de conceptos y duplicar movimientos.
+- Entrada rápida: gastos frecuentes con un toque, autocompletado de conceptos, **reglas de categoría** (el concepto pone la categoría sola; se aprenden al guardar) y duplicar movimientos.
+- **Etiquetas** libres en los movimientos ("viaje a roma") para sumar gastos de varias categorías, con su página en Estadísticas.
 - Estadísticas con gráficos, calendario de gasto y separación entre gasto fijo y variable (sección 10).
 - Recomendaciones automáticas basadas en mis datos (sección 11).
 - Modo discreto para ocultar importes.
@@ -33,7 +34,7 @@
 
 ### Para más adelante
 
-- Etiquetas y eventos con presupuesto propio (un viaje, las Navidades).
+- Presupuesto propio para una etiqueta (un viaje, las Navidades).
 - Metas de ahorro (huchas) con aportación mensual sugerida.
 - Gastos compartidos con seguimiento de quién me debe qué.
 - Importar movimientos desde el Excel o CSV del banco.
@@ -191,6 +192,7 @@ PK `(economia_id, user_id)`. Usuarios con acceso a una economía además de su p
 | hora | time null | hora del movimiento; la app la rellena con la hora actual al crearlo |
 | traspaso_id | uuid null | enlaza las dos mitades de un traspaso entre economías (solo gasto o ingreso) |
 | inversion | boolean | default false; solo en gastos: es una inversión (sección 6) |
+| etiquetas | text[] | default '{}'; etiquetas libres ya normalizadas (minúsculas, sin tildes ni "#"); no en traspasos (migración 007) |
 | creado | timestamptz | |
 
 Restricciones:
@@ -203,7 +205,7 @@ Restricciones:
 - Que el tipo de la categoría encaje con el del movimiento se valida en la app.
 - CHECK: `traspaso_id` solo en gastos e ingresos.
 - CHECK: `inversion` solo en gastos (migración 006).
-- Índices en `(economia_id, fecha)` y en `traspaso_id`.
+- Índices en `(economia_id, fecha)`, en `traspaso_id` y GIN en `etiquetas`.
 
 ### fijos
 
@@ -277,6 +279,20 @@ PK `(fijo_id, mes)`.
 
 El saldo actual de cada uno es el de su actualización más reciente.
 
+### reglas
+
+Reglas de categoría (migración 007): si el concepto de un movimiento contiene `texto`, su categoría es `categoria_id`.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| tipo | text | `gasto` o `ingreso`: el de la categoría (las devoluciones usan las de gasto) |
+| texto | text | 1 a 80 caracteres, ya normalizado por la app (minúsculas, sin tildes ni espacios de más) |
+| categoria_id | uuid | FK categorias (`on delete cascade`) |
+| creado | timestamptz | |
+
+`unique (economia_id, tipo, texto)`.
+
 ### saldos_cuentas (vista)
 
 Vista con `security_invoker = on` (para que respete RLS) que devuelve `cuenta_id`, `saldo` y `economia_id`: saldo inicial + ingresos + devoluciones − gastos − traspasos salientes + traspasos entrantes, contando solo movimientos con `fecha <= current_date`.
@@ -296,7 +312,7 @@ grant select, insert, update, delete on public.cuentas to authenticated;
 
 - `privado.mis_economias()` (security definer, en un esquema que la API no expone) devuelve las economías de las que el usuario es propietario o miembro.
 - `economias`: cada uno ve las suyas y aquellas de las que es miembro; solo el propietario las crea, cambia y borra. `economias_miembros`: las ven los miembros; solo el propietario añade o quita.
-- Mismo patrón para `ajustes`, `categorias`, `presupuestos`, `movimientos`, `fijos`, `fijos_omitidos`, `fijos_fechas`, `grupos`, `otros_saldos` y `otros_saldos_historial`; en la vista, `grant select ... to authenticated`.
+- Mismo patrón para `ajustes`, `categorias`, `presupuestos`, `movimientos`, `fijos`, `fijos_omitidos`, `fijos_fechas`, `grupos`, `otros_saldos`, `otros_saldos_historial` y `reglas`; en la vista, `grant select ... to authenticated`.
 - **El GRANT explícito es imprescindible**: desde el 30 de mayo de 2026, los proyectos nuevos de Supabase no exponen las tablas de `public` a la API de datos por defecto. Sin GRANT, supabase-js devuelve error de permisos aunque RLS esté bien.
 - Nada para el rol `anon`. Registro de usuarios desactivado; el único usuario se crea a mano.
 
@@ -381,55 +397,65 @@ Barra inferior: **Inicio**, **Movimientos**, botón central **+**, **Estadístic
    - Gasto: Comida 🛒, Casa 🏠, Transporte 🚌, Ocio 🎉, Salud 💊, Compras 🛍️, Suscripciones 🔁, Otros 📦.
    - Ingreso: Nómina 💼, Otros ingresos ➕.
 
-**Inicio.** Solo lo del día a día; el resto tiene su pantalla.
+**Inicio.** Solo lo del día a día; el detalle, a un toque (desde la 3.0):
 - Arriba, en una línea, la **economía activa** (punto de color y nombre; al tocarla, una hoja para cambiar a otra, crear una nueva o ir a Ajustes → Economías) y el ojo del **modo discreto** (sustituye todos los importes por "•••" hasta que se vuelve a tocar; recordado en el dispositivo).
 - Selector de mes (‹ septiembre ›).
-- Cifra protagonista (solo con presupuesto total): **disponible** ("Te quedan 412 €"), el disponible por día ("27 € al día durante 15 días"), "Tras los cargos pendientes" cuando los hay (sección 6), el estado y la barra de gasto frente al límite.
-- **Ingresos frente a gastos** (sección 6), sin notas: el ahorro ("Ahorras 450 €"), las dos barras y su leyenda (fijos, variables, por cobrar, por pagar, invertido). Sin presupuesto ocupa el sitio de la cifra protagonista, con la media de 3 meses y un enlace para poner presupuesto.
+- **Cifra del mes**. Con presupuesto total: el estado ("● Vas bien"), **Te quedan 412 €**, "27 € al día durante 15 días", el aviso si con los cargos pendientes te pasarás, y una barra fina de gasto (fijo y variable) frente al límite. Sin presupuesto: **Ahorras 450 €** (o "Gastas más de lo que entra") con "Entran 2.000 € · salen 1.550 €". Toda la cifra abre **Ingresos y gastos**.
 - **Próximos cargos** (en el mes actual): lista compacta con los fijos de los próximos 10 días y los que se esperaban ya, cada uno con su botón **Pagado** (o **Adelantar**) (sección 7).
-- Presupuestos del mes por categoría, si hay: una barra por categoría. Normal hasta el 80 %, aviso del 80 al 100 %, superado a partir del 100 %. Tocar abre Presupuestos.
-- Una fila **Fijos del mes** ("4 de 7 pagados · 620 € de 740 €") que abre la pantalla de fijos del mes, donde está la lista completa con sus acciones (**Pagado**, **Cambiar fecha**, **Omitir**, **Añadir fijo**) y los pagos adelantados o tarde.
-- Últimos 5 movimientos.
+- Tres filas que abren su pantalla, cada una con una línea de cómo va:
+  - **Ingresos y gastos** ("Ahorras 450 €"; solo con presupuesto, porque sin él ya es la cifra del mes). Abre la pantalla **Ingresos y gastos del mes**: las dos barras con su leyenda (fijos, variables, por cobrar, por pagar, invertido) y, con presupuesto, el límite, lo gastado (fijo y variable), lo que queda, los cargos pendientes y lo que queda tras ellos. Sin presupuesto, la media de 3 meses y un enlace para poner uno.
+  - **Presupuestos** ("Vas bien en las 3", "Ocio al 92 %", "Te pasas en Comida"). Abre **Presupuestos del mes**: una barra por categoría (normal hasta el 80 %, aviso del 80 al 100 %, superado a partir del 100 %) con lo que queda o lo que te pasas; tocar una abre su detalle. Abajo, **Cambiar presupuestos**. Sin presupuestos por categoría, la fila lleva directamente a Presupuestos.
+  - **Fijos del mes** ("4 de 7 pagados · 620 € de 740 €"): la pantalla de fijos del mes, con la lista completa y sus acciones (**Pagado**, **Cambiar fecha**, **Omitir**, **Añadir fijo**) y los pagos adelantados o tarde.
+- Últimos 3 movimientos y **Ver todos**.
 - Fuera de Inicio desde la 2.0: el **patrimonio** pasa a su página (desde Estadísticas), la **revisión mensual** a Estadísticas y las **recomendaciones** a Estadísticas → Recomendaciones (con un punto de aviso en la pestaña).
 
 **Patrimonio** (página propia, desde la fila "Patrimonio" de Estadísticas). Solo totales, de todo lo que se tiene en todas las economías: arriba, **Todo lo que tienes** (cuentas + otros saldos activos) con lo que ha cambiado desde el principio del periodo de la gráfica ("+8.400 € desde enero 2026"); debajo, los subtotales de **Cuentas** y **Otros saldos** y, con varias economías, el total de cada una. Después, la **evolución**: el total a fin de cada mes (el actual, hasta hoy), con **Último año** o **Desde el principio** (desde el primer mes con datos, como mucho 10 años). Los traspasos entre economías se compensan. El detalle por cuenta está en Ajustes → Cuentas y el de los otros saldos, en Ajustes → Otros saldos.
 
-**Nuevo movimiento** (hoja que sube desde abajo; es la pantalla más importante de la app):
+**Nuevo movimiento** (hoja que sube desde abajo; es la pantalla más importante de la app). Desde la 3.0, lo esencial cabe en una pantalla y lo demás va en **Más opciones**:
 1. Tipo: Gasto / Ingreso / Traspaso (control segmentado; Gasto por defecto). En Ingreso, un interruptor **Es una devolución** cambia las categorías por las de gasto y lo guarda como devolución.
-2 bis. **Grupos** (solo en Gasto): fila de chips con los grupos activos y "+ Grupo" para crear uno al vuelo. Al elegir uno, la categoría y el concepto son los del grupo ("🛒 Comida · del grupo"), aparece **Hora** junto a la fecha (por defecto la actual), se mantiene la descripción, se ocultan "Es fijo" y los frecuentes, y el botón dice "Guardar en Cafés y pintxos". Tocar otra vez el chip lo deja como gasto suelto. Al editar se puede cambiar de grupo o sacarlo; Duplicar conserva el grupo.
-2. **Frecuentes**: fila de hasta 6 chips con mis gastos repetidos (mismo concepto y categoría al menos 3 veces en 90 días), con su importe habitual ("☕ Café 1,50 €"). Un toque rellena todo; solo queda guardar.
+2. **Atajos** (solo en Gasto, al apuntar uno nuevo): una sola fila deslizable con los **grupos** activos y, después, los **frecuentes** (mismo concepto y categoría al menos 3 veces en 90 días, con su importe habitual: "☕ Café 1,50 €"; un toque rellena todo). Al elegir un grupo, la categoría y el concepto son los del grupo ("🛒 Comida · del grupo"), aparece **Hora** junto a la fecha (por defecto la actual) y el botón dice "Guardar en Cafés y pintxos"; tocar otra vez el chip lo deja como gasto suelto. Los grupos se crean en Ajustes → Grupos de gastos (ya no al vuelo). Al editar se puede cambiar de grupo o sacarlo; Duplicar conserva el grupo.
 3. Importe grande con el teclado numérico abierto nada más entrar; acepta coma y punto.
-4. Categorías como chips con emoji, las más usadas en los últimos 90 días primero. El último chip es **+ Nueva**: abre un mini formulario en la misma hoja (nombre, emoji opcional; el color se asigna solo) y, al guardarla, queda creada y seleccionada sin salir del formulario.
-5. Una línea compacta con fecha (Hoy), cuenta (la última usada) y concepto, más el mes para el que cuenta en los ingresos; cada elemento se toca para cambiarlo. El concepto se autocompleta con los anteriores y, al elegir uno, propone su categoría. En traspasos, cuenta de origen y de destino en lugar de categoría. Con varias economías, las cuentas salen agrupadas por economía: si el destino (o el origen) es de otra, es un **traspaso entre economías** y se piden la categoría de gasto en la de origen y la de ingreso en la de destino. Una de las dos cuentas tiene que ser de la economía activa.
-6. **Descripción** (opcional): texto libre aparte del concepto ("cumple de Javi con los del curro"). Se ve en las listas debajo del concepto y se busca junto a él.
-7. Interruptor **Es inversión** (solo en gastos que no van en un grupo; oculta los grupos): no cuenta como gasto (sección 6). El botón dice "Guardar inversión".
-7 bis. Interruptor **Es fijo** (sección 7).
-8. Botón **Guardar gasto** / **Guardar ingreso** / **Guardar devolución** / **Guardar traspaso**. Al guardar, la hoja se cierra y aparece el aviso descrito en la sección 6.
+4. **Concepto**, con autocompletado de los anteriores. Al escribirlo, la categoría se pone sola con las **reglas de categoría** (la regla cuyo texto contiene el concepto; si hay varias, la más larga) o, si no hay ninguna, con la categoría habitual de ese mismo concepto en los últimos 90 días; junto a "Categoría" se dice por qué ("Por la regla «mercadona»", "Como la última vez"). Si se elige una categoría a mano, el concepto ya no la cambia. En traspasos, el concepto va igual pero sin categoría.
+5. **Categorías** como chips con emoji: de entrada, las 6 más usadas en los últimos 90 días (y la elegida, si no está) y **Más…**, que muestra todas y **+ Nueva** (mini formulario en la misma hoja: nombre y emoji opcional; el color se asigna solo; queda creada y elegida). En traspasos, cuenta de origen y de destino en lugar de categoría. Con varias economías, las cuentas salen agrupadas por economía: si el destino (o el origen) es de otra, es un **traspaso entre economías** y se piden la categoría de gasto en la de origen y la de ingreso en la de destino. Una de las dos cuentas tiene que ser de la economía activa.
+6. Fecha (Hoy) y cuenta (la última usada) en una línea.
+7. **Más opciones** (plegado; debajo, en gris, lo que lleva puesto: "Descripción · #viaje a roma"; se abre solo al editar un movimiento que tiene algo de esto):
+   - **Descripción**: texto libre aparte del concepto ("cumple de Javi con los del curro"). Se busca junto a él.
+   - **Etiquetas** (no en traspasos): chips con las puestas (tocar quita) y un campo para añadir (Intro o coma); debajo, las etiquetas ya usadas que encajan con lo escrito. Se guardan normalizadas.
+   - En ingresos, **Cuenta para el mes**: el anterior, el suyo o el siguiente (sección 6).
+   - **Es inversión** (solo en gastos que no van en un grupo): no cuenta como gasto (sección 6). El botón dice "Guardar inversión".
+   - **Es fijo** (sección 7).
+8. Botón **Guardar gasto** / **Guardar ingreso** / **Guardar devolución** / **Guardar traspaso**. Al guardar, la hoja se cierra, aparece el aviso descrito en la sección 6 y, si lleva concepto y categoría (y no es de un grupo), **se aprende la regla**: si no hay ninguna que ya ponga esa categoría, se crea una con el concepto entero; si hay una con ese mismo concepto y otra categoría, se cambia (manda lo último elegido).
 - Editar abre la misma hoja con los datos y los botones **Duplicar** (copia con fecha de hoy) y **Eliminar** (con confirmación). Un traspaso entre economías se edita y se elimina entero (las dos mitades) desde cualquiera de las dos, y no se duplica.
 
-**Movimientos.** Lista del mes agrupada por día, con total diario. Los pagos de fijos llevan la etiqueta "Fijo"; las inversiones, "Inversión" (y no suman en el total diario); las mitades de un traspaso entre economías, "Traspaso entre economías". Arriba, la sección **Grupos**: una fila plegada por grupo con entradas ese mes (nombre, nº de entradas, total) que al tocarla despliega sus entradas ("mar 14 · 09:35", descripción, importe). Las entradas de grupos no salen en la lista diaria ni en su total. Los filtros se aplican también a ellas. Filtros por cuenta, categoría, tipo y fijo/variable, y búsqueda en conceptos y descripciones. Deslizar a la izquierda para eliminar; tocar para editar.
+**Movimientos.** Lista del mes agrupada por día, con total diario. Cada fila tiene el concepto y una sola línea gris (la categoría, "Devolución", "Entre economías", las etiquetas con "#"); la cuenta y la descripción se ven al abrirlo. Los pagos de fijos llevan la etiqueta "Fijo"; las inversiones, "Inversión" (y no suman en el total diario). Arriba, la sección **Grupos**: una fila plegada por grupo con entradas ese mes (nombre, nº de entradas, total) que al tocarla despliega sus entradas ("mar 14 · 09:35", descripción, importe). Las entradas de grupos no salen en la lista diaria ni en su total. Los filtros se aplican también a ellas. Filtros (plegados) por cuenta, categoría, tipo y fijo/variable, y búsqueda en conceptos, descripciones y etiquetas ("#roma" o "roma"). Deslizar a la izquierda para eliminar; tocar para editar.
 
 **Presupuestos.** Selector de mes. Presupuesto total y una fila por categoría de gasto. Si el importe viene heredado se indica ("igual que en septiembre"). Al cambiar un importe, se pregunta **Solo este mes** o **Este mes y los siguientes** (sección 6). Botón **Sugerir a partir de mi media**, que propone importes con la media de 3 meses redondeada a 10 €. Se llega desde Inicio y desde Ajustes.
 
-**Estadísticas.** Ver sección 10. Arriba, **Tu resumen de octubre** (cuando toca la revisión mensual), **Patrimonio** (con el total, abre su página) y **Recomendaciones** (con cuántas hay nuevas); después, los datos del periodo. Incluye las revisiones mensuales pasadas.
+**Estadísticas.** Ver sección 10. Desde la 3.0 es un índice: arriba, **Tu resumen de octubre** (cuando toca la revisión mensual), **Recomendaciones** (con cuántas hay nuevas) y **Patrimonio** (con el total, abre su página); debajo, **Tus números**: una fila por página, cada una con una línea de lo que se va a ver.
 
-**Ajustes.**
-- Arriba, **Economías**: en cuál estoy y cuántas tengo. Lista con **Entrar** en otra, crear (y entrar en ella con su asistente), cambiar nombre y color, y borrar (escribiendo su nombre; no se puede borrar la única). El resto de Ajustes son de la economía activa ("Ajustes de Casa").
-- Presupuestos (pantalla anterior).
-- Objetivo de ahorro.
-- Fijos: lista ordenada por coste, con descripción, periodicidad, día del cargo y próximo mes en que tocan; arriba, el total de fijos al mes y al año ("Fijos: 740 € al mes, 8.880 € al año"). Debajo, los cargos puntuales. Crear, editar, pausar y eliminar.
-- Cuentas: crear, editar, archivar, saldo inicial. Al archivar una cuenta con saldo, un aviso pide dejarla a 0: con un traspaso a (o desde) otra cuenta, o sin movimiento (ajustando su saldo inicial, por si el dinero se sacó en efectivo o fue a otro sitio; el patrimonio de meses anteriores también se ajusta).
-- **Grupos de gastos**: lista con su categoría y el total y nº de entradas del mes actual. Crear, editar, archivar (deja de salir al apuntar; sus entradas siguen contando) y eliminar (las entradas quedan como gastos sueltos). Cambiar el nombre o la categoría de un grupo actualiza también sus entradas.
-- **Otros saldos**: total arriba y lista con su saldo y la fecha y hora de la última actualización. Crear (con saldo inicial, que queda como primera actualización), editar, archivar (con aviso: su saldo pasa a 0 € y queda apuntado en el historial) y eliminar (borra también su historial). Al tocar uno: actualizar su saldo (con fecha y hora editables, por defecto ahora; admite negativos) y ver el historial con la diferencia frente a la actualización anterior, pudiendo borrar una.
-- Categorías: pestañas Gasto / Ingreso. Crear, renombrar, emoji, color, reordenar y archivar. Una categoría con movimientos no se borra, se archiva.
-- Exportar CSV.
-- **Copia de seguridad** (sección 14), junto a Economías porque abarca todas: descargar y restaurar, con la fecha de la última copia descargada en el dispositivo.
-- **Apariencia**: Automático (el del sistema), Claro u Oscuro. Se recuerda en el dispositivo.
-- **Datos** (para todas las economías), con confirmación escribiendo BORRAR y un botón para descargar antes la copia de seguridad:
-  - **Empezar de cero**: borra la actividad (movimientos, pagos y fechas cambiadas de fijos, historial de otros saldos) y mantiene la configuración (economías, cuentas, categorías, fijos, presupuestos, grupos, otros saldos y ajustes). Pide el saldo con el que empieza cada cuenta y cada otro saldo (vienen con el de hoy, así el patrimonio no cambia) y el mes en que se empieza (este o el siguiente): los fijos que empezaban antes pasan a empezar en el primer mes en que tocan desde entonces.
-  - **Borrar todo**: borra todas las economías propias con todos sus datos; la app vuelve a la primera economía.
-- Seguridad: activar o desactivar la verificación en dos pasos (sección 4).
-- Acerca de: versión, commit, fecha de compilación, base de datos en uso y usuario.
+**Etiquetas** (desde Estadísticas): las etiquetas usadas en la economía activa, de la más reciente a la más antigua, con su gasto neto (gastos menos devoluciones; las inversiones no cuentan), cuántos movimientos y cuándo ("del 6 al 8 de mayo de 2026"). Al tocar una: **Has gastado** con la cifra grande, cuándo y los ingresos si los hay; el gasto por categoría (si hay más de una) y sus movimientos (tocar abre la edición).
+
+**Ajustes.** Desde la 3.0, tres listas y cada cosa en su pantalla:
+- Arriba, **Economías**: en cuál estoy y cuántas tengo. Lista con **Entrar** en otra, crear (y entrar en ella con su asistente), cambiar nombre y color, y borrar (escribiendo su nombre; no se puede borrar la única).
+- **De Personal** (lo de la economía activa):
+  - Presupuestos (pantalla anterior).
+  - Objetivo de ahorro.
+  - Fijos: lista ordenada por coste, con descripción, periodicidad, día del cargo y próximo mes en que tocan; arriba, el total de fijos al mes y al año ("Fijos: 740 € al mes, 8.880 € al año"). Debajo, los cargos puntuales. Crear, editar, pausar y eliminar.
+  - Cuentas: crear, editar, archivar, saldo inicial. Al archivar una cuenta con saldo, un aviso pide dejarla a 0: con un traspaso a (o desde) otra cuenta, o sin movimiento (ajustando su saldo inicial, por si el dinero se sacó en efectivo o fue a otro sitio; el patrimonio de meses anteriores también se ajusta).
+  - Categorías: pestañas Gasto / Ingreso. Crear, renombrar, emoji, color, reordenar y archivar. Una categoría con movimientos no se borra, se archiva.
+  - **Reglas de categoría**: pestañas Gasto / Ingreso; lista ("«mercadona» · Comida") ordenada por texto. Tocar una la edita ("Si el concepto contiene…", "La categoría es…") o la elimina; **Añadir regla**. No se repite el mismo texto en un tipo.
+  - **Grupos de gastos**: lista con su categoría y el total y nº de entradas del mes actual. Crear, editar, archivar (deja de salir al apuntar; sus entradas siguen contando) y eliminar (las entradas quedan como gastos sueltos). Cambiar el nombre o la categoría de un grupo actualiza también sus entradas.
+  - **Otros saldos**: total arriba y lista con su saldo y la fecha y hora de la última actualización. Crear (con saldo inicial, que queda como primera actualización), editar, archivar (con aviso: su saldo pasa a 0 € y queda apuntado en el historial) y eliminar (borra también su historial). Al tocar uno: actualizar su saldo (con fecha y hora editables, por defecto ahora; admite negativos) y ver el historial con la diferencia frente a la actualización anterior, pudiendo borrar una.
+- **General**:
+  - **Apariencia** (con el tema elegido a la derecha): Automático (el del sistema), Claro u Oscuro. Se recuerda en el dispositivo.
+  - Seguridad: activar o desactivar la verificación en dos pasos (sección 4).
+  - **Datos**:
+    - **Copia de seguridad** (sección 14): descargar y restaurar, con la fecha de la última copia descargada en el dispositivo.
+    - **Exportar a CSV** (de la economía activa).
+    - **Borrar datos** (para todas las economías), con confirmación escribiendo BORRAR y un botón para descargar antes la copia de seguridad:
+      - **Empezar de cero**: borra la actividad (movimientos, pagos y fechas cambiadas de fijos, historial de otros saldos) y mantiene la configuración (economías, cuentas, categorías, reglas, fijos, presupuestos, grupos, otros saldos y ajustes). Pide el saldo con el que empieza cada cuenta y cada otro saldo (vienen con el de hoy, así el patrimonio no cambia) y el mes en que se empieza (este o el siguiente): los fijos que empezaban antes pasan a empezar en el primer mes en que tocan desde entonces.
+      - **Borrar todo**: borra todas las economías propias con todos sus datos; la app vuelve a la primera economía.
+  - Acerca de: versión, commit, fecha de compilación, base de datos en uso y usuario.
 - Cerrar sesión.
 
 ## 9. Reglas de negocio
@@ -445,19 +471,16 @@ Barra inferior: **Inicio**, **Movimientos**, botón central **+**, **Estadístic
 
 ## 10. Estadísticas
 
-Controles arriba: periodo (**Este mes**, **3 meses**, **Este año**, **12 meses**) y cuenta (todas por defecto). Siempre por meses naturales (sección 6).
+Desde la 3.0, cada gráfico o lista es una página propia a la que se llega desde el índice de Estadísticas (sección 8). Las páginas con periodo tienen arriba el periodo (**Este mes**, **3 meses**, **Este año**, **12 meses**) y, si hay más de una cuenta, la cuenta (todas por defecto); los dos se recuerdan al pasar de una página a otra. Siempre por meses naturales (sección 6).
 
-**Resumen del periodo**: ingresos, gasto neto (con su parte fija y variable), ahorro, tasa de ahorro (frente al objetivo, si lo hay) y gasto variable medio diario, cada uno con su variación frente al periodo anterior equivalente ("↓ 8 % frente a agosto").
-
-**Gráficos**, en este orden:
-
-1. **Ritmo del mes**: gasto neto acumulado día a día (los pagos de fijos se ven como escalones) frente a la media de los 3 meses anteriores y frente al límite (línea horizontal), con una proyección punteada hasta fin de mes que suma el ritmo variable y los fijos pendientes. Es el gráfico protagonista.
-2. **Gasto por categoría**: barras horizontales ordenadas de mayor a menor, con importe, % del total y variación frente al periodo anterior. Tocar una categoría abre su detalle.
-3. **Fijo frente a variable**: barras apiladas por mes con la parte fija y la variable del gasto.
-4. **Calendario de gasto**: cuadrícula del mes, con semanas de lunes a domingo, con cada día coloreado según el gasto variable. Encima, los días sin gasto y la racha actual. Tocar un día muestra sus movimientos.
-5. **Ingresos y gastos por mes**: barras agrupadas de los meses del periodo, con una línea de ahorro.
-6. **Patrimonio**: en su propia página (sección 8), con los totales de todas las economías y su evolución.
-7. **Ingresos por categoría**: barras horizontales sencillas.
+1. **Resumen** (con periodo): ingresos, gasto neto (con su parte fija y variable), ahorro, tasa de ahorro (frente al objetivo, si lo hay) y gasto variable medio diario, cada uno con su variación frente al periodo anterior equivalente ("↓ 8 % frente a agosto"). En el índice: "En diciembre: entran 2.000 € · gastas 1.200 €".
+2. **Por categoría** (con periodo): **Gastos** / **Ingresos**. Barras horizontales ordenadas de mayor a menor; en gastos, con importe, % del total y variación frente al periodo anterior, y tocar una categoría abre su detalle. En el índice, la categoría con más gasto del mes.
+3. **Ritmo del mes** (cuenta, sin periodo): arriba, la proyección a fin de mes en grande; debajo, el gasto neto acumulado día a día (los pagos de fijos se ven como escalones) frente a la media de los 3 meses anteriores y frente al límite (línea horizontal), con una proyección punteada hasta fin de mes que suma el ritmo variable y los fijos pendientes.
+4. **Calendario** (cuenta, sin periodo): cuadrícula del mes, con semanas de lunes a domingo, con cada día coloreado según el gasto variable. Encima, los días sin gasto y la racha actual. Tocar un día muestra sus movimientos.
+5. **Mes a mes** (**6 meses** / **12 meses** y cuenta): ingresos, gasto neto y ahorro por mes (barras con una línea de ahorro) y el gasto fijo frente al variable (barras apiladas).
+6. **Etiquetas**: sección 8.
+7. **Resúmenes de cada mes**: los últimos 12 meses con movimientos; cada uno abre su revisión.
+8. **Patrimonio**: en su propia página (sección 8), con los totales de todas las economías y su evolución.
 
 **Detalle de categoría**: evolución de 12 meses, media mensual, presupuesto de cada mes, número de movimientos, ticket medio y los 5 mayores gastos.
 
@@ -492,6 +515,7 @@ Se generan en la app a partir de mis datos, con reglas en funciones puras. Todos
 
 Objetivo (desde la 2.0): limpia y minimalista, con aspecto de app nativa de iPhone. Identidad **papel y tinta**: fondo liso, texto casi negro y un solo acento, la menta.
 
+- **Una pregunta por pantalla** (3.0): cada pantalla enseña poco y lo demás está a un toque, en filas que dicen en una línea qué hay detrás ("Presupuestos · Ocio al 92 %"). Mejor una pantalla más que un bloque más.
 - **Principios**: sin degradados ni sombras (solo las hojas inferiores llevan una sombra suave); los bloques se separan con aire y con líneas finas de 1 px, no con tarjetas; un solo color de acento, y ámbar y rojo solo para avisos y gasto variable.
 - **Tipografía**: la del sistema. Cifras con `ui-rounded` (SF Pro Rounded en iPhone) y cifras tabulares; texto con `system-ui`. La cifra grande de Inicio es el elemento visual principal. Los títulos de bloque son etiquetas pequeñas en mayúsculas y gris ("PRÓXIMOS CARGOS"), no titulares.
 - **Paleta clara**: fondo `#F8F8F6`, superficie (hojas, campos al escribir) `#FFFFFF`, superficie secundaria (campos, segmentados, fondos de barra) `#EEEEEB`, texto `#141815`, secundario `#6B726D`, línea `rgba(20,24,21,0.1)`, menta `#0F9F74` (para texto `#087559`), ámbar `#F0A43A`, aviso `#D97706`, peligro `#D23C3C`. Botón principal en tinta (`#141815`, texto blanco).
@@ -530,12 +554,12 @@ Funciones puras en `src/lib/` con tests de Vitest:
 
 ## 14. Exportación CSV y copia de seguridad
 
-Todos los movimientos, ordenados por fecha. Columnas: fecha, hora, tipo (`inversion` en los gastos marcados como inversión), importe, cuenta, cuenta_destino, categoria, concepto, descripcion, grupo (nombre del grupo, si lo es), fijo (nombre del fijo, si lo es) y cuenta_para_mes. Ordenados por fecha y hora (en ingresos imputados a otro mes). Separador `;` y decimales con coma, para que Excel y Numbers en español lo abran bien. UTF-8 con BOM. En iPhone, compartir con la Web Share API (para guardarlo en Archivos); si no está disponible, descarga normal.
+Todos los movimientos, ordenados por fecha. Columnas: fecha, hora, tipo (`inversion` en los gastos marcados como inversión), importe, cuenta, cuenta_destino, categoria, concepto, descripcion, grupo (nombre del grupo, si lo es), fijo (nombre del fijo, si lo es), cuenta_para_mes y etiquetas (separadas por comas). Ordenados por fecha y hora (en ingresos imputados a otro mes). Separador `;` y decimales con coma, para que Excel y Numbers en español lo abran bien. UTF-8 con BOM. En iPhone, compartir con la Web Share API (para guardarlo en Archivos); si no está disponible, descarga normal.
 
 **Copia de seguridad.** El CSV es de la economía activa y solo lleva movimientos; la copia de seguridad lo lleva todo:
 
-- **Descargar**: un archivo JSON (`txobank-copia-AAAA-MM-DD.json`) con todas las economías a las que tengo acceso y, de cada una, ajustes, cuentas, categorías, presupuestos, fijos (con omisiones y fechas cambiadas), movimientos, grupos, otros saldos y su historial, tal cual (tipos del dominio, con sus ids). Lleva `formato: "txobank-copia"`, `version: 1`, la fecha y la versión de la app. Se entrega igual que el CSV. La app recuerda en el dispositivo cuándo se descargó la última y avisa a partir de 30 días.
-- **Restaurar**: se elige el archivo, se ve un resumen (fecha y, por economía, cuentas, movimientos y fijos) y se confirma. Las economías de la copia **se añaden como nuevas**, nunca sobrescriben ni borran: todo recibe ids nuevos con las referencias actualizadas, y si una economía se llama como otra existente se le añade "(restaurada)". Los traspasos entre economías se mantienen si sus dos mitades están en la copia; si no, quedan como gastos o ingresos normales. Si falla a medias, se borra lo que llegó a crear.
+- **Descargar**: un archivo JSON (`txobank-copia-AAAA-MM-DD.json`) con todas las economías a las que tengo acceso y, de cada una, ajustes, cuentas, categorías, presupuestos, fijos (con omisiones y fechas cambiadas), movimientos (con sus etiquetas), grupos, otros saldos y su historial y reglas de categoría, tal cual (tipos del dominio, con sus ids). Lleva `formato: "txobank-copia"`, `version: 1`, la fecha y la versión de la app. Se entrega igual que el CSV. La app recuerda en el dispositivo cuándo se descargó la última y avisa a partir de 30 días.
+- **Restaurar**: se elige el archivo, se ve un resumen (fecha y, por economía, cuentas, movimientos y fijos) y se confirma. Las economías de la copia **se añaden como nuevas**, nunca sobrescriben ni borran: todo recibe ids nuevos con las referencias actualizadas, y si una economía se llama como otra existente se le añade "(restaurada)". Los traspasos entre economías se mantienen si sus dos mitades están en la copia; si no, quedan como gastos o ingresos normales. Si falla a medias, se borra lo que llegó a crear. Las copias de antes de la 3.0 (sin reglas ni etiquetas) se restauran igual.
 - La lógica (leer y validar el archivo, resumen y preparación con ids nuevos) está en `src/lib/copia.ts`, con tests; el adaptador solo lee e inserta filas.
 
 ## 15. Plan por fases
@@ -596,3 +620,6 @@ Nota: el plan gratuito de Supabase pausa los proyectos con poca actividad durant
 - Todo pertenece a una **economía**; un usuario puede tener varias y cambiar de una a otra. Cada una tiene sus propias categorías, presupuestos y ajustes. De momento solo entra su propietario, pero la base de datos está preparada para compartirlas.
 - Un traspaso entre economías es un gasto en la de origen y un ingreso en la de destino (dos movimientos enlazados), y puede ser un fijo.
 - El patrimonio se ve en su propia página (desde Estadísticas): solo totales de todas las economías y su evolución.
+- 3.0: **una pregunta por pantalla**. Inicio solo con la cifra del mes, los próximos cargos, tres filas (ingresos y gastos, presupuestos, fijos) y los últimos 3 movimientos; Estadísticas es un índice de páginas; Ajustes se divide en "De la economía" y "General", con Apariencia y Datos en su pantalla; en Nuevo movimiento, descripción, etiquetas, mes del ingreso, inversión y fijo van en **Más opciones**, y los grupos ya no se crean al vuelo.
+- Las **reglas de categoría** se aprenden solas al guardar (concepto entero → categoría elegida) y se editan en Ajustes. Mientras no se elija a mano, el concepto pone la categoría.
+- Las **etiquetas** son texto libre en cada movimiento (sin tabla propia): no se crean aparte, basta con escribirlas. Conviven con los grupos: un grupo es una categoría fija para gastos repetidos que no llenan la lista; una etiqueta suma gastos de cualquier categoría.

@@ -32,6 +32,7 @@ function mov(p: Partial<Movimiento>): Movimiento {
     grupoId: null,
     traspasoId: null,
     inversion: false,
+    etiquetas: [],
     hora: null,
     ...p,
   }

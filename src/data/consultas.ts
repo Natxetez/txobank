@@ -8,7 +8,20 @@ import { finDeMes, hoyISO, mesActual, sumarMeses } from '../lib/meses'
 import { planCambioPresupuesto } from '../lib/presupuestos'
 import type { Alcance } from '../lib/presupuestos'
 import { dataSource } from './index'
-import type { FechaHora, Fecha, Mes, Movimiento, NuevaEconomia, NuevoGrupo, NuevoOtroSaldo, Presupuesto } from './types'
+import { aprenderRegla } from '../lib/reglas'
+import type {
+  FechaHora,
+  Fecha,
+  Mes,
+  Movimiento,
+  NuevaEconomia,
+  NuevaRegla,
+  NuevoGrupo,
+  NuevoOtroSaldo,
+  Presupuesto,
+  Regla,
+  TipoCategoria,
+} from './types'
 
 export const opcMovimientos = (desde: Fecha, hasta: Fecha) => ({
   queryKey: ['movimientos', desde, hasta] as const,
@@ -33,6 +46,8 @@ export const opcFijos = () => ({ queryKey: ['fijos'] as const, queryFn: () => da
 export const opcOmitidos = () => ({ queryKey: ['omitidos'] as const, queryFn: () => dataSource.fijos.listarOmitidos() })
 export const opcFechasFijos = () => ({ queryKey: ['fechasFijos'] as const, queryFn: () => dataSource.fijos.listarFechas() })
 export const opcGrupos = () => ({ queryKey: ['grupos'] as const, queryFn: () => dataSource.grupos.listar() })
+/** Reglas de categoría. Sin la migración 007 la consulta falla: sin reintentos, y la app sigue sin reglas. */
+export const opcReglas = () => ({ queryKey: ['reglas'] as const, queryFn: () => dataSource.reglas.listar(), retry: false })
 export const opcOtrosSaldos = () => ({ queryKey: ['otrosSaldos'] as const, queryFn: () => dataSource.otrosSaldos.listar() })
 export const opcHistorialSaldos = () => ({
   queryKey: ['historialSaldos'] as const,
@@ -144,6 +159,7 @@ export const useFijos = () => useQuery(opcFijos())
 export const useOmitidos = () => useQuery(opcOmitidos())
 export const useFechasFijos = () => useQuery(opcFechasFijos())
 export const useGrupos = () => useQuery(opcGrupos())
+export const useReglas = () => useQuery(opcReglas())
 export const useOtrosSaldos = () => useQuery(opcOtrosSaldos())
 export const useHistorialSaldos = () => useQuery(opcHistorialSaldos())
 export const useCuentasDeTodas = () => useQuery(opcCuentasDeTodas())
@@ -198,6 +214,45 @@ export function useAccionesGrupos() {
       async borrar(id: string) {
         await dataSource.grupos.borrar(id)
         await refrescar()
+      },
+    }
+  }, [qc])
+}
+
+/** Acciones sobre reglas de categoría. */
+export function useAccionesReglas() {
+  const qc = useQueryClient()
+  return useMemo(() => {
+    const refrescar = () => qc.invalidateQueries({ queryKey: ['reglas'] })
+    return {
+      async crear(r: NuevaRegla) {
+        const creada = await dataSource.reglas.crear(r)
+        await refrescar()
+        return creada
+      },
+      async actualizar(id: string, cambios: Partial<NuevaRegla>) {
+        const r = await dataSource.reglas.actualizar(id, cambios)
+        await refrescar()
+        return r
+      },
+      async borrar(id: string) {
+        await dataSource.reglas.borrar(id)
+        await refrescar()
+      },
+      /**
+       * Aprende de un movimiento recién guardado (concepto → categoría). Nunca falla: si no se puede
+       * (por ejemplo, sin la migración 007), el movimiento ya está guardado y no pasa nada.
+       */
+      async aprender(nota: string, categoriaId: string, tipo: TipoCategoria, reglas: Regla[]) {
+        const plan = aprenderRegla(nota, categoriaId, tipo, reglas)
+        try {
+          if (plan.accion === 'crear') await dataSource.reglas.crear(plan.regla)
+          else if (plan.accion === 'cambiar') await dataSource.reglas.actualizar(plan.id, { categoriaId: plan.categoriaId })
+          else return
+          await refrescar()
+        } catch {
+          // Sin reglas no se pierde nada: se aprenderá la próxima vez.
+        }
       },
     }
   }, [qc])

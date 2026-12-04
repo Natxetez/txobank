@@ -249,3 +249,16 @@ export function progresoPresupuestos(
   }
   return resultado
 }
+
+/** Una línea con cómo van los presupuestos por categoría, para la fila de Inicio. */
+export function resumenPresupuestos(progreso: ProgresoCategoria[]): { texto: string; nivel: NivelPresupuesto } | null {
+  if (progreso.length === 0) return null
+  const nombre = (p: ProgresoCategoria) => p.categoria.nombre
+  const superados = progreso.filter((p) => p.nivel === 'superado')
+  if (superados.length === 1) return { texto: `Te pasas en ${nombre(superados[0])}`, nivel: 'superado' }
+  if (superados.length > 1) return { texto: `Te pasas en ${superados.length} categorías`, nivel: 'superado' }
+  const avisos = [...progreso.filter((p) => p.nivel === 'aviso')].sort((a, b) => b.fraccion - a.fraccion)
+  if (avisos.length === 1) return { texto: `${nombre(avisos[0])} al ${Math.floor(avisos[0].fraccion * 100)} %`, nivel: 'aviso' }
+  if (avisos.length > 1) return { texto: `${avisos.length} categorías cerca del límite`, nivel: 'aviso' }
+  return { texto: progreso.length === 1 ? 'Vas bien' : `Vas bien en las ${progreso.length}`, nivel: 'normal' }
+}

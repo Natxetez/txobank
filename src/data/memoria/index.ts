@@ -22,6 +22,7 @@ import type {
   NuevoMovimiento,
   OtroSaldo,
   Presupuesto,
+  Regla,
   Sesion,
 } from '../types'
 
@@ -50,6 +51,7 @@ interface Libro {
   ajustes: Ajustes
   otrosSaldos: OtroSaldo[]
   historial: ActualizacionSaldo[]
+  reglas: Regla[]
 }
 
 const libroVacio = (): Libro => ({
@@ -64,6 +66,7 @@ const libroVacio = (): Libro => ({
   ajustes: { ahorroTipo: null, ahorroValor: null },
   otrosSaldos: [],
   historial: [],
+  reglas: [],
 })
 
 const movimiento = (m: Partial<Movimiento> & Pick<Movimiento, 'tipo' | 'importe' | 'fecha' | 'cuentaId'>): Movimiento => ({
@@ -79,6 +82,7 @@ const movimiento = (m: Partial<Movimiento> & Pick<Movimiento, 'tipo' | 'importe'
   hora: null,
   traspasoId: null,
   inversion: false,
+  etiquetas: [],
   ...m,
 })
 
@@ -182,7 +186,23 @@ export function crearMemoriaDataSource(): DataSource {
     }
     if (i === 2) anadir(personal, { tipo: 'gasto', importe: 8900, fecha: f(12), cuentaId: 'c-nomina', categoriaId: cat('Salud'), nota: 'Dentista', descripcion: 'Limpieza y revisión anual' })
     if (i === 1) anadir(personal, { tipo: 'devolucion', importe: 2000, fecha: f(18), cuentaId: 'c-nomina', categoriaId: cat('Compras'), nota: 'Devolución zapatillas' })
+    // Una escapada con etiqueta: gastos de varias categorías que se suman juntos.
+    if (i === 2) {
+      const viaje = ['viaje a lisboa']
+      anadir(personal, { tipo: 'gasto', importe: 18900, fecha: f(6), cuentaId: 'c-nomina', categoriaId: cat('Transporte'), nota: 'Vuelos Lisboa', etiquetas: viaje })
+      anadir(personal, { tipo: 'gasto', importe: 24000, fecha: f(7), cuentaId: 'c-nomina', categoriaId: cat('Casa'), nota: 'Hotel', etiquetas: viaje })
+      anadir(personal, { tipo: 'gasto', importe: 6350, fecha: f(7), cuentaId: 'c-nomina', categoriaId: cat('Ocio'), nota: 'Cena en Alfama', etiquetas: viaje })
+      anadir(personal, { tipo: 'gasto', importe: 3200, fecha: f(8), cuentaId: 'c-efectivo', categoriaId: cat('Comida'), nota: 'Pastéis de Belém', etiquetas: viaje })
+    }
   }
+
+  // Reglas de categoría de ejemplo (en la app se aprenden al guardar).
+  personal.reglas.push(
+    { id: 'r-gasolina', tipo: 'gasto', texto: 'gasolina', categoriaId: cat('Transporte') },
+    { id: 'r-cine', tipo: 'gasto', texto: 'cine', categoriaId: cat('Ocio') },
+    { id: 'r-nomina', tipo: 'ingreso', texto: 'nomina', categoriaId: cat('Nómina') },
+  )
+  casa.reglas.push({ id: 'r-mercadona', tipo: 'gasto', texto: 'mercadona', categoriaId: catCasa('Comida') })
 
   personal.presupuestos.push(
     { id: 'p1', mes: sumarMeses(mes, -4), categoriaId: null, importe: 150000 },
@@ -548,6 +568,23 @@ export function crearMemoriaDataSource(): DataSource {
         })
       },
     },
+    reglas: {
+      async listar() {
+        return [...L().reglas]
+      },
+      async crear(r) {
+        if (L().reglas.some((x) => x.tipo === r.tipo && x.texto === r.texto)) throw new ErrorDatos('Ya existe un elemento con ese nombre.', 'duplicado')
+        const nueva = { ...r, id: nuevoId('r') }
+        L().reglas.push(nueva)
+        return nueva
+      },
+      async actualizar(id, cambios) {
+        return parchear<Regla>(L().reglas, id, cambios)
+      },
+      async borrar(id) {
+        quitar(L().reglas, (r) => r.id === id)
+      },
+    },
     otrosSaldos: {
       async listar() {
         return [...L().otrosSaldos].sort((a, b) => a.orden - b.orden)
@@ -621,13 +658,14 @@ export function crearMemoriaDataSource(): DataSource {
               grupos: [...l.grupos],
               otrosSaldos: [...l.otrosSaldos],
               historial: [...l.historial],
+              reglas: [...l.reglas],
             }
           })
       },
       async restaurar(nuevas) {
         for (const { economia: e, ...datos } of nuevas) {
           economias.push({ ...e, propia: true })
-          libros.set(e.id, { ...datos, ajustes: { ...datos.ajustes } })
+          libros.set(e.id, { ...datos, ajustes: { ...datos.ajustes }, reglas: datos.reglas ?? [] })
         }
       },
     },

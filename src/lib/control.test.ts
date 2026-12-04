@@ -8,6 +8,7 @@ import {
   mesDeCuenta,
   objetivoAhorro,
   progresoPresupuestos,
+  resumenPresupuestos,
   resumenMes,
 } from './control'
 import type { EntradaControl } from './control'
@@ -31,6 +32,7 @@ function mov(p: Partial<Movimiento>): Movimiento {
     grupoId: null,
     traspasoId: null,
     inversion: false,
+    etiquetas: [],
     hora: null,
     ...p,
   }
@@ -401,5 +403,30 @@ describe('inversiones', () => {
     )
     expect(c.fijosGastoPendiente).toBe(0)
     expect(c.disponible).toBe(100000)
+  })
+})
+
+describe('resumenPresupuestos', () => {
+  const p = (nombre: string, fraccion: number, nivel: 'normal' | 'aviso' | 'superado') => ({
+    categoria: { id: nombre, nombre, tipo: 'gasto' as const, color: '#000', icono: null, orden: 0, archivada: false },
+    gastado: Math.round(fraccion * 100),
+    presupuesto: 100,
+    fraccion,
+    nivel,
+  })
+  it('sin presupuestos, nada', () => {
+    expect(resumenPresupuestos([])).toBeNull()
+  })
+  it('todo bien', () => {
+    expect(resumenPresupuestos([p('Comida', 0.3, 'normal'), p('Ocio', 0.5, 'normal')])).toEqual({ texto: 'Vas bien en las 2', nivel: 'normal' })
+    expect(resumenPresupuestos([p('Comida', 0.3, 'normal')])).toEqual({ texto: 'Vas bien', nivel: 'normal' })
+  })
+  it('avisa de la que está cerca del límite', () => {
+    expect(resumenPresupuestos([p('Comida', 0.3, 'normal'), p('Ocio', 0.925, 'aviso')])).toEqual({ texto: 'Ocio al 92 %', nivel: 'aviso' })
+    expect(resumenPresupuestos([p('Comida', 0.85, 'aviso'), p('Ocio', 0.9, 'aviso')])).toEqual({ texto: '2 categorías cerca del límite', nivel: 'aviso' })
+  })
+  it('lo superado manda', () => {
+    expect(resumenPresupuestos([p('Comida', 1.2, 'superado'), p('Ocio', 0.9, 'aviso')])).toEqual({ texto: 'Te pasas en Comida', nivel: 'superado' })
+    expect(resumenPresupuestos([p('Comida', 1.2, 'superado'), p('Ocio', 1.1, 'superado')])).toEqual({ texto: 'Te pasas en 2 categorías', nivel: 'superado' })
   })
 })

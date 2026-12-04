@@ -32,6 +32,7 @@ function mov(parcial: Partial<Movimiento>): Movimiento {
     grupoId: null,
     traspasoId: null,
     inversion: false,
+    etiquetas: [],
     hora: null,
     ...parcial,
   }
@@ -51,6 +52,7 @@ describe('validarMovimiento', () => {
     grupoId: null,
     traspasoId: null,
     inversion: false,
+    etiquetas: [],
     hora: null,
   }
 
@@ -294,6 +296,12 @@ describe('filtrarMovimientos', () => {
     expect(filtrarMovimientos(movs, { tipo: 'traspaso' })).toHaveLength(1)
     expect(filtrarMovimientos(movs, { texto: 'CAFE' })).toHaveLength(1)
     expect(filtrarMovimientos(movs, { texto: 'estreno' })).toHaveLength(1)
+  })
+
+  it('el texto también busca en las etiquetas', () => {
+    const conEtiqueta = [...movs, mov({ nota: 'Hotel', etiquetas: ['viaje a roma'] })]
+    expect(filtrarMovimientos(conEtiqueta, { texto: '#viaje' })).toHaveLength(1)
+    expect(filtrarMovimientos(conEtiqueta, { texto: 'Roma' })).toHaveLength(1)
   })
 
   it('combina filtros y sin filtros devuelve todo', () => {

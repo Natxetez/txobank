@@ -11,6 +11,9 @@ import { AjustesAhorro } from './ajustes/AjustesAhorro'
 import { AjustesCategorias } from './ajustes/AjustesCategorias'
 import { AjustesCopia } from './ajustes/AjustesCopia'
 import { AjustesCuentas } from './ajustes/AjustesCuentas'
+import { AjustesApariencia } from './ajustes/AjustesApariencia'
+import { AjustesDatos } from './ajustes/AjustesDatos'
+import { AjustesReglas } from './ajustes/AjustesReglas'
 import { AjustesEconomias } from './ajustes/AjustesEconomias'
 import { AcercaDe } from './ajustes/AcercaDe'
 import { AjustesFijos } from './ajustes/AjustesFijos'
@@ -23,11 +26,21 @@ import { Movimientos } from './Movimientos'
 import { Presupuestos } from './Presupuestos'
 import { Recomendaciones } from './Recomendaciones'
 import { Revision } from './Revision'
+import { IngresosGastosMes } from './mes/IngresosGastosMes'
+import { PresupuestosMes } from './mes/PresupuestosMes'
 
 // Los gráficos (Recharts) pesan bastante: se cargan solo al entrar en Estadísticas.
 const Estadisticas = lazy(() => import('./Estadisticas'))
 const CategoriaDetalle = lazy(() => import('./CategoriaDetalle'))
 const Patrimonio = lazy(() => import('./Patrimonio'))
+const Etiquetas = lazy(() => import('./Etiquetas'))
+const EtiquetaDetalle = lazy(() => import('./EtiquetaDetalle'))
+const EstResumen = lazy(() => import('./estadisticas/Resumen'))
+const EstCategorias = lazy(() => import('./estadisticas/Categorias'))
+const EstRitmo = lazy(() => import('./estadisticas/Ritmo'))
+const EstCalendario = lazy(() => import('./estadisticas/Calendario'))
+const EstMesAMes = lazy(() => import('./estadisticas/MesAMes'))
+const EstRevisiones = lazy(() => import('./estadisticas/Revisiones'))
 
 function NoEncontrado() {
   return (
@@ -61,11 +74,21 @@ function Estructura() {
             <Route path="/" element={<Inicio />} />
             <Route path="/movimientos" element={<Movimientos />} />
             <Route path="/fijos" element={<FijosMes />} />
+            <Route path="/mes/ingresos-gastos" element={<IngresosGastosMes />} />
+            <Route path="/mes/presupuestos" element={<PresupuestosMes />} />
             <Route path="/presupuestos" element={<Presupuestos />} />
             <Route path="/recomendaciones" element={<Recomendaciones />} />
             <Route path="/revision/:mes" element={<Revision />} />
             <Route path="/estadisticas" element={<Estadisticas />} />
             <Route path="/estadisticas/categoria/:id" element={<CategoriaDetalle />} />
+            <Route path="/estadisticas/resumen" element={<EstResumen />} />
+            <Route path="/estadisticas/categorias" element={<EstCategorias />} />
+            <Route path="/estadisticas/ritmo" element={<EstRitmo />} />
+            <Route path="/estadisticas/calendario" element={<EstCalendario />} />
+            <Route path="/estadisticas/mes-a-mes" element={<EstMesAMes />} />
+            <Route path="/estadisticas/revisiones" element={<EstRevisiones />} />
+            <Route path="/etiquetas" element={<Etiquetas />} />
+            <Route path="/etiquetas/:etiqueta" element={<EtiquetaDetalle />} />
             <Route path="/patrimonio" element={<Patrimonio />} />
             <Route path="/ajustes" element={<Ajustes />} />
             <Route path="/ajustes/economias" element={<AjustesEconomias />} />
@@ -78,6 +101,9 @@ function Estructura() {
             <Route path="/ajustes/otros-saldos" element={<AjustesOtrosSaldos />} />
             <Route path="/ajustes/acerca-de" element={<AcercaDe />} />
             <Route path="/ajustes/seguridad" element={<AjustesSeguridad />} />
+            <Route path="/ajustes/reglas" element={<AjustesReglas />} />
+            <Route path="/ajustes/datos" element={<AjustesDatos />} />
+            <Route path="/ajustes/apariencia" element={<AjustesApariencia />} />
             <Route path="*" element={<NoEncontrado />} />
           </Routes>
         </Suspense>

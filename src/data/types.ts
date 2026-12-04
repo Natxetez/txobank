@@ -87,6 +87,8 @@ export interface Movimiento {
   traspasoId: string | null
   /** Solo en gastos: es una inversión. Baja el saldo de la cuenta, pero no cuenta como gasto del mes. */
   inversion: boolean
+  /** Etiquetas libres ("viaje a roma"), ya normalizadas: sirven para sumar gastos de varias categorías. */
+  etiquetas: string[]
 }
 
 /** Una mitad de un traspaso entre economías. */
@@ -126,6 +128,19 @@ export interface Grupo {
   orden: number
   archivado: boolean
 }
+
+/**
+ * Regla de categoría: si el concepto contiene `texto` (normalizado), la categoría es `categoriaId`.
+ * `tipo` es el de la categoría (las devoluciones usan las de gasto).
+ */
+export interface Regla {
+  id: string
+  tipo: TipoCategoria
+  texto: string
+  categoriaId: string
+}
+
+export type NuevaRegla = Omit<Regla, 'id'>
 
 /** Saldo fuera de las cuentas (banco virtual, inversiones…). No admite movimientos: solo se actualiza su saldo. */
 export interface OtroSaldo {
@@ -369,6 +384,8 @@ export interface EconomiaEnCopia {
   grupos: Grupo[]
   otrosSaldos: OtroSaldo[]
   historial: ActualizacionSaldo[]
+  /** Desde la 3.0; las copias anteriores no la traen. */
+  reglas?: Regla[]
 }
 
 /** Copia de seguridad completa (archivo JSON que descarga el usuario). */
@@ -410,6 +427,13 @@ export interface CopiaApi {
   restaurar(economias: EconomiaEnCopia[]): Promise<void>
 }
 
+export interface ReglasApi {
+  listar(): Promise<Regla[]>
+  crear(regla: NuevaRegla): Promise<Regla>
+  actualizar(id: string, cambios: Partial<NuevaRegla>): Promise<Regla>
+  borrar(id: string): Promise<void>
+}
+
 export interface SesionApi {
   iniciar(email: string, password: string): Promise<Sesion>
   cerrar(): Promise<void>
@@ -444,6 +468,7 @@ export interface DataSource {
   saldos: SaldosApi
   grupos: GruposApi
   otrosSaldos: OtrosSaldosApi
+  reglas: ReglasApi
   copia: CopiaApi
   mantenimiento: MantenimientoApi
 }

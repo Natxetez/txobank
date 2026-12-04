@@ -16,6 +16,7 @@ import {
   crearOtrosSaldosApi,
   crearPresupuestosApi,
   crearSaldosApi,
+  crearReglasApi,
 } from './datos'
 import type { Ambito } from './datos'
 
@@ -133,6 +134,7 @@ export function crearSupabaseDataSource(): DataSource {
     saldos: crearSaldosApi(client, ambito),
     grupos: crearGruposApi(client, ambito),
     otrosSaldos: crearOtrosSaldosApi(client, ambito),
+    reglas: crearReglasApi(client, ambito),
     copia: crearCopiaApi(client),
     mantenimiento: crearMantenimientoApi(client),
   }

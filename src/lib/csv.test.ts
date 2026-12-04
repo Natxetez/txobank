@@ -30,6 +30,7 @@ function mov(p: Partial<Movimiento>): Movimiento {
     grupoId: null,
     traspasoId: null,
     inversion: false,
+    etiquetas: [],
     hora: null,
     ...p,
   }
@@ -71,10 +72,10 @@ describe('movimientosACsv', () => {
     const lineas = csv.trimEnd().split('\r\n')
     expect(lineas[0]).toBe(CABECERA_CSV.join(';'))
     expect(lineas.map((l) => l.slice(0, 10)).slice(1)).toEqual(['2026-08-29', '2026-09-01', '2026-09-05', '2026-09-06', '2026-09-12'])
-    expect(lineas[1]).toBe('2026-08-29;;ingreso;12,50;Nómina;;Nómina;;;;;2026-09')
-    expect(lineas[3]).toBe('2026-09-05;;traspaso;12,50;Nómina;Ahorro;;;;;;')
-    expect(lineas[4]).toBe('2026-09-06;;gasto;12,50;Nómina;;Comida;Alquiler;Transferencia;;Alquiler;')
-    expect(lineas[5]).toBe('2026-09-12;;gasto;12,50;Nómina;;Comida;"Café; con leche";;;;')
+    expect(lineas[1]).toBe('2026-08-29;;ingreso;12,50;Nómina;;Nómina;;;;;2026-09;')
+    expect(lineas[3]).toBe('2026-09-05;;traspaso;12,50;Nómina;Ahorro;;;;;;;')
+    expect(lineas[4]).toBe('2026-09-06;;gasto;12,50;Nómina;;Comida;Alquiler;Transferencia;;Alquiler;;')
+    expect(lineas[5]).toBe('2026-09-12;;gasto;12,50;Nómina;;Comida;"Café; con leche";;;;;')
   })
 
   it('hora después de la fecha y nombre del grupo después de la descripción', () => {
@@ -84,7 +85,7 @@ describe('movimientosACsv', () => {
       [
         mov({ fecha: '2026-09-14', hora: '18:10', grupoId: 'g1', nota: 'Cafés y pintxos', importe: 220 }),
         mov({ fecha: '2026-09-14', hora: '09:35', grupoId: 'g1', nota: 'Cafés y pintxos', descripcion: 'Con Ane', importe: 150 }),
-        mov({ fecha: '2026-09-14', nota: 'Pan' }),
+        mov({ fecha: '2026-09-14', nota: 'Pan', etiquetas: ['viaje a roma', 'regalos'] }),
       ],
       cuentas,
       categorias,
@@ -93,9 +94,9 @@ describe('movimientosACsv', () => {
     )
     const lineas = csv.trimEnd().split('\r\n')
     expect(lineas.slice(1)).toEqual([
-      '2026-09-14;;gasto;12,50;Nómina;;Comida;Pan;;;;',
-      '2026-09-14;09:35;gasto;1,50;Nómina;;Comida;Cafés y pintxos;Con Ane;Cafés y pintxos;;',
-      '2026-09-14;18:10;gasto;2,20;Nómina;;Comida;Cafés y pintxos;;Cafés y pintxos;;',
+      '2026-09-14;;gasto;12,50;Nómina;;Comida;Pan;;;;;viaje a roma, regalos',
+      '2026-09-14;09:35;gasto;1,50;Nómina;;Comida;Cafés y pintxos;Con Ane;Cafés y pintxos;;;',
+      '2026-09-14;18:10;gasto;2,20;Nómina;;Comida;Cafés y pintxos;;Cafés y pintxos;;;',
     ])
   })
 

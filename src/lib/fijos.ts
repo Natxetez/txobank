@@ -232,6 +232,7 @@ export function movimientoDePago(
     hora: null,
     traspasoId: null,
     inversion: fijo.tipo === 'gasto' && fijo.inversion,
+    etiquetas: [],
   }
 }
 

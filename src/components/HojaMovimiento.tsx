@@ -22,7 +22,9 @@ import { colorPorPosicion } from '../lib/catalogo'
 import { aTextoEditable, parseImporte } from '../lib/dinero'
 import { validarTraspasoEconomias } from '../lib/economias'
 import { fijoDesdeMovimiento } from '../lib/fijos'
-import { ordenarGrupos, siguienteOrdenGrupo, validarGrupo } from '../lib/grupos'
+import { anadirEtiqueta, normalizarEtiqueta, sugerirEtiquetas } from '../lib/etiquetas'
+import { ordenarGrupos } from '../lib/grupos'
+import { reglaQueAplica } from '../lib/reglas'
 import { horaActual, hoyISO, mesDeFecha, nombreMes, sumarDias, sumarMeses } from '../lib/meses'
 import {
   detectarFrecuentes,
@@ -36,9 +38,10 @@ import type { Frecuente } from '../lib/movimientos'
 import {
   opcTraspasoEconomias,
   useAccionesFijos,
-  useAccionesGrupos,
+  useAccionesReglas,
   useCategoriasDeTodas,
   useGrupos,
+  useReglas,
 } from '../data/consultas'
 import { useAviso } from './Avisos'
 import { useFmt } from './Discreto'
@@ -59,6 +62,9 @@ interface Props {
 
 type TipoUi = 'gasto' | 'ingreso' | 'traspaso'
 type Imputar = 'antes' | 'propio' | 'despues'
+
+/** Categorías que se ven de entrada; el resto, con "Más". */
+const CATEGORIAS_A_LA_VISTA = 6
 
 const ETIQUETA_GUARDAR: Record<TipoMovimiento, string> = {
   gasto: 'Guardar gasto',
@@ -101,7 +107,8 @@ function FormularioMovimiento({
   const categorias = useCategorias().data ?? []
   const recientes = useMovimientos(sumarDias(hoy, -90), hoy).data ?? []
   const grupos = useGrupos().data ?? []
-  const accionesGrupos = useAccionesGrupos()
+  const reglas = useReglas().data ?? []
+  const accionesReglas = useAccionesReglas()
   const { activa } = useEconomia()
   const { todas, economiaDe, nombreEconomia, agrupar } = useCuentasConEconomia()
   const categoriasDeTodas = useCategoriasDeTodas().data ?? []
@@ -150,6 +157,15 @@ function FormularioMovimiento({
     return 'propio'
   })
   const [enfocado, setEnfocado] = useState(false)
+  // La categoría la pone una regla (o los movimientos anteriores) mientras no se elija a mano.
+  const [categoriaManual, setCategoriaManual] = useState(base.categoriaId != null)
+  const [motivoCategoria, setMotivoCategoria] = useState<string | null>(null)
+  const [todasCategorias, setTodasCategorias] = useState(false)
+  const [etiquetas, setEtiquetas] = useState<string[]>(base.etiquetas ?? [])
+  const [etiquetaNueva, setEtiquetaNueva] = useState('')
+  const [masOpciones, setMasOpciones] = useState(
+    Boolean(base.descripcion) || (base.etiquetas?.length ?? 0) > 0 || Boolean(base.inversion) || Boolean(base.mesImputado),
+  )
   const [nueva, setNueva] = useState<{ nombre: string; icono: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
@@ -162,7 +178,6 @@ function FormularioMovimiento({
     base.tipo === undefined || base.tipo === 'gasto' ? (base.grupoId ?? null) : null,
   )
   const [hora, setHora] = useState(editando ? (editando.hora ?? '') : horaActual())
-  const [nuevoGrupo, setNuevoGrupo] = useState<{ nombre: string; categoriaId: string | null } | null>(null)
   // Traspaso entre economías: categoría de gasto en el origen y de ingreso en el destino.
   const [catOrigen, setCatOrigen] = useState(traspaso?.origen.categoriaId ?? '')
   const [catDestino, setCatDestino] = useState(traspaso?.destino.categoriaId ?? '')
@@ -183,6 +198,14 @@ function FormularioMovimiento({
     recientes,
     hoy,
   )
+
+  // De entrada, las más usadas; la elegida siempre se ve.
+  const aLaVista = todasCategorias
+    ? visibles
+    : visibles.filter((c, i) => i < CATEGORIAS_A_LA_VISTA || c.id === categoriaId)
+  const hayMas = !todasCategorias && visibles.length > aLaVista.length
+  const conEtiquetas = tipoUi !== 'traspaso'
+  const sugeridasEtiquetas = masOpciones && conEtiquetas ? sugerirEtiquetas(etiquetaNueva, recientes, etiquetas, 5) : []
 
   const frecuentes: Frecuente[] =
     !editando && !esPlantilla && tipoUi === 'gasto' && !enGrupo
@@ -213,8 +236,9 @@ function FormularioMovimiento({
     if (!cuentas.some((c) => c.id === cuentaId)) setCuentaId(cuentaPorDefecto())
     setDevolucion(false)
     setCategoriaId(null)
+    setCategoriaManual(false)
+    setMotivoCategoria(null)
     setNueva(null)
-    setNuevoGrupo(null)
     soltarGrupo()
   }
 
@@ -236,51 +260,66 @@ function FormularioMovimiento({
   }
 
   function elegirGrupo(g: Grupo) {
-    setNuevoGrupo(null)
     setError(null)
     if (grupoId === g.id) soltarGrupo()
     else seleccionarGrupo(g)
   }
 
-  async function guardarGrupoNuevo() {
-    if (!nuevoGrupo) return
-    const fallo = validarGrupo(nuevoGrupo, categorias, grupos)
-    if (fallo) return setError(fallo)
-    setError(null)
-    try {
-      const creado = await accionesGrupos.crear({
-        nombre: nuevoGrupo.nombre.trim(),
-        categoriaId: nuevoGrupo.categoriaId!,
-        orden: siguienteOrdenGrupo(grupos),
-        archivado: false,
-      })
-      setNuevoGrupo(null)
-      seleccionarGrupo(creado)
-    } catch (err) {
-      setError(mensajeError(err))
-    }
-  }
-
   function alternarDevolucion(valor: boolean) {
     setDevolucion(valor)
     // Devolución y gasto comparten categorías; ingreso normal usa las suyas.
-    if (!valor) setCategoriaId(null)
+    if (!valor) {
+      setCategoriaId(null)
+      setCategoriaManual(false)
+      setMotivoCategoria(null)
+    }
   }
 
   function aplicarFrecuente(f: Frecuente) {
     setGrupoId(null)
     setImporte(aTextoEditable(f.importe))
     setCategoriaId(f.categoriaId)
+    setCategoriaManual(true)
+    setMotivoCategoria(null)
     setNota(f.nota)
     if (cuentasActivas.some((c) => c.id === f.cuentaId)) setCuentaId(f.cuentaId)
     setError(null)
   }
 
-  function elegirConcepto(concepto: string) {
+  /**
+   * Al escribir el concepto, la categoría sale de las reglas (o, si no hay ninguna, de los movimientos
+   * anteriores con ese mismo concepto), mientras no se haya elegido a mano.
+   */
+  function cambiarConcepto(concepto: string) {
     setNota(concepto)
+    if (categoriaManual || enGrupo || tipoUi === 'traspaso') return
+    const regla = reglaQueAplica(concepto, reglas, tipoCat)
+    const porHistoria = regla ? null : sugerirCategoria(concepto, recientes, tipoCat)
+    const sugerida = regla?.categoriaId ?? porHistoria
+    if (sugerida && visibles.some((c) => c.id === sugerida && !c.archivada)) {
+      setCategoriaId(sugerida)
+      setMotivoCategoria(regla ? `Por la regla «${regla.texto}»` : 'Como la última vez')
+    } else if (motivoCategoria) {
+      // La que puso una regla ya no encaja con lo escrito.
+      setCategoriaId(null)
+      setMotivoCategoria(null)
+    }
+  }
+
+  function elegirConcepto(concepto: string) {
     setEnfocado(false)
-    const sugerida = sugerirCategoria(concepto, recientes, tipoCat)
-    if (sugerida && visibles.some((c) => c.id === sugerida)) setCategoriaId(sugerida)
+    cambiarConcepto(concepto)
+  }
+
+  function elegirCategoria(id: string) {
+    setCategoriaId(id)
+    setCategoriaManual(true)
+    setMotivoCategoria(null)
+  }
+
+  function ponerEtiqueta(texto: string) {
+    setEtiquetas((lista) => anadirEtiqueta(lista, texto))
+    setEtiquetaNueva('')
   }
 
   async function guardarCategoriaNueva() {
@@ -298,7 +337,7 @@ function FormularioMovimiento({
         orden: delTipo.reduce((max, c) => Math.max(max, c.orden + 1), 0),
         archivada: false,
       })
-      setCategoriaId(creada.id)
+      elegirCategoria(creada.id)
       setNueva(null)
     } catch (err) {
       setError(mensajeError(err))
@@ -330,6 +369,8 @@ function FormularioMovimiento({
       // Entradas de grupo: la hora elegida. Al editar un suelto se conserva la suya; uno nuevo lleva la actual.
       hora: enGrupo || editando ? hora || null : horaActual(),
       inversion: esInversion,
+      // Lo que quede escrito en el campo también cuenta como etiqueta.
+      etiquetas: esTraspaso ? [] : anadirEtiqueta(etiquetas, etiquetaNueva),
     }
     const fallo = validarMovimiento(datos)
     if (fallo) return setError(fallo)
@@ -346,7 +387,10 @@ function FormularioMovimiento({
         await acciones.eliminar(editando)
         aviso.mostrar('Cambios guardados')
       } else if (editando) {
-        await acciones.actualizar(editando.id, datos)
+        // Las etiquetas solo se mandan si cambian (así se puede editar aunque falte la migración 007).
+        const { etiquetas: nuevas, ...resto } = datos
+        const iguales = nuevas.length === editando.etiquetas.length && nuevas.every((e, i) => e === editando.etiquetas[i])
+        await acciones.actualizar(editando.id, iguales ? resto : datos)
         aviso.mostrar('Cambios guardados')
       } else if (crearFijo) {
         // "Es fijo": se crea el fijo con estos datos y este mes queda como pagado.
@@ -373,6 +417,10 @@ function FormularioMovimiento({
       } else {
         const nuevoMov: NuevoMovimiento = { ...datos, fijoId: null, fijoMes: null, traspasoId: null }
         void avisar(await acciones.crear(nuevoMov))
+      }
+      // Aprende el concepto → categoría para la próxima vez (nunca en grupos, que ya tienen la suya).
+      if (!enGrupo && !esTraspaso && datos.nota && datos.categoriaId) {
+        void accionesReglas.aprender(datos.nota, datos.categoriaId, tipoCat, reglas)
       }
       onCerrar()
     } catch (err) {
@@ -474,19 +522,6 @@ function FormularioMovimiento({
     onDuplicar({ ...copia, fecha: hoy, hora: horaActual(), fijoId: null, fijoMes: null, mesImputado: null, traspasoId: null })
   }
 
-  const chipCategoria = (c: { id: string; nombre: string; icono: string | null }) => (
-    <button
-      key={c.id}
-      type="button"
-      className={categoriaId === c.id ? 'chip activo' : 'chip'}
-      aria-pressed={categoriaId === c.id}
-      onClick={() => setCategoriaId(c.id)}
-    >
-      {c.icono ? `${c.icono} ` : ''}
-      {c.nombre}
-    </button>
-  )
-
   return (
     <Hoja titulo={editando ? 'Editar movimiento' : 'Nuevo movimiento'} onCerrar={onCerrar}>
       <form onSubmit={guardar} className="formulario">
@@ -512,8 +547,8 @@ function FormularioMovimiento({
           </label>
         )}
 
-        {tipoUi === 'gasto' && !inversion && (
-          <div className="frecuentes grupos-chips" aria-label="Grupos de gastos">
+        {tipoUi === 'gasto' && !inversion && (gruposVisibles.length > 0 || frecuentes.length > 0) && (
+          <div className="frecuentes" aria-label="Grupos y gastos frecuentes">
             {gruposVisibles.map((g) => {
               const cat = categorias.find((c) => c.id === g.categoriaId)
               const activo = grupoId === g.id
@@ -530,66 +565,6 @@ function FormularioMovimiento({
                 </button>
               )
             })}
-            <button
-              type="button"
-              className="chip nueva"
-              aria-expanded={nuevoGrupo !== null}
-              onClick={() =>
-                setNuevoGrupo(
-                  nuevoGrupo
-                    ? null
-                    : { nombre: '', categoriaId: categoriaId ?? visibles.find((c) => !c.archivada)?.id ?? null },
-                )
-              }
-            >
-              + Grupo
-            </button>
-          </div>
-        )}
-
-        {tipoUi === 'gasto' && nuevoGrupo && (
-          <div className="grupo-nuevo">
-            <input
-              autoFocus
-              placeholder="Nombre del grupo (Cafés y pintxos…)"
-              aria-label="Nombre del nuevo grupo"
-              maxLength={60}
-              value={nuevoGrupo.nombre}
-              onChange={(e) => setNuevoGrupo({ ...nuevoGrupo, nombre: e.target.value })}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  void guardarGrupoNuevo()
-                }
-              }}
-            />
-            <div className="grupo-nuevo-fila">
-              <select
-                aria-label="Categoría del nuevo grupo"
-                value={nuevoGrupo.categoriaId ?? ''}
-                onChange={(e) => setNuevoGrupo({ ...nuevoGrupo, categoriaId: e.target.value || null })}
-              >
-                <option value="" disabled>
-                  Categoría…
-                </option>
-                {visibles
-                  .filter((c) => !c.archivada)
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.icono ? `${c.icono} ` : ''}
-                      {c.nombre}
-                    </option>
-                  ))}
-              </select>
-              <button type="button" className="secundario-btn" onClick={() => void guardarGrupoNuevo()}>
-                Crear
-              </button>
-            </div>
-          </div>
-        )}
-
-        {frecuentes.length > 0 && (
-          <div className="frecuentes" aria-label="Gastos frecuentes">
             {frecuentes.map((f) => {
               const cat = categorias.find((c) => c.id === f.categoriaId)
               return (
@@ -612,6 +587,31 @@ function FormularioMovimiento({
           onChange={(e) => setImporte(e.target.value)}
         />
 
+        {!enGrupo && (
+          <div className="campo concepto">
+            Concepto
+            <input
+              value={nota}
+              placeholder={tipoUi === 'traspaso' ? 'Ahorro del mes' : 'Café, Mercadona…'}
+              autoComplete="off"
+              onChange={(e) => cambiarConcepto(e.target.value)}
+              onFocus={() => setEnfocado(true)}
+              onBlur={() => setTimeout(() => setEnfocado(false), 150)}
+            />
+            {sugerencias.length > 0 && (
+              <ul className="sugerencias">
+                {sugerencias.map((s) => (
+                  <li key={s}>
+                    <button type="button" onClick={() => elegirConcepto(s)}>
+                      {s}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
         {enGrupo ? (
           <p className="grupo-categoria">
             {catGrupo?.icono ? `${catGrupo.icono} ` : ''}
@@ -619,12 +619,32 @@ function FormularioMovimiento({
           </p>
         ) : tipoUi !== 'traspaso' ? (
           <div className="campo">
-            Categoría
+            <span className="campo-cab">
+              Categoría
+              {motivoCategoria && <span className="secundario pequeno">{motivoCategoria}</span>}
+            </span>
             <div className="chips">
-              {visibles.map(chipCategoria)}
-              <button type="button" className="chip nueva" onClick={() => setNueva({ nombre: '', icono: '' })}>
-                + Nueva
-              </button>
+              {aLaVista.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={categoriaId === c.id ? 'chip activo' : 'chip'}
+                  aria-pressed={categoriaId === c.id}
+                  onClick={() => elegirCategoria(c.id)}
+                >
+                  {c.icono ? `${c.icono} ` : ''}
+                  {c.nombre}
+                </button>
+              ))}
+              {hayMas ? (
+                <button type="button" className="chip nueva" onClick={() => setTodasCategorias(true)}>
+                  Más…
+                </button>
+              ) : (
+                <button type="button" className="chip nueva" onClick={() => setNueva({ nombre: '', icono: '' })}>
+                  + Nueva
+                </button>
+              )}
             </div>
             {nueva && (
               <div className="mini-form">
@@ -743,80 +763,122 @@ function FormularioMovimiento({
           </label>
         )}
 
-        {esIngresoPuro && (
-          <label className="campo">
-            Cuenta para
-            <select value={imputar} onChange={(e) => setImputar(e.target.value as Imputar)}>
-              <option value="antes">{nombreMes(sumarMeses(mesPropio, -1))} (mes anterior)</option>
-              <option value="propio">{nombreMes(mesPropio)}</option>
-              <option value="despues">{nombreMes(sumarMeses(mesPropio, 1))} (mes siguiente)</option>
-            </select>
-          </label>
-        )}
+        <button
+          type="button"
+          className="mas-opciones"
+          aria-expanded={masOpciones}
+          onClick={() => setMasOpciones(!masOpciones)}
+        >
+          {masOpciones ? 'Menos opciones' : 'Más opciones'}
+          <span className="secundario pequeno">
+            {masOpciones ? '' : resumenOpciones({ descripcion, etiquetas, esInversion, esFijo, imputar, esIngresoPuro })}
+          </span>
+        </button>
 
-        {!enGrupo && (
-          <div className="campo concepto">
-            Concepto (opcional)
-            <input
-              value={nota}
-              placeholder={tipoUi === 'traspaso' ? 'Ahorro del mes' : 'Café, Mercadona…'}
-              autoComplete="off"
-              onChange={(e) => setNota(e.target.value)}
-              onFocus={() => setEnfocado(true)}
-              onBlur={() => setTimeout(() => setEnfocado(false), 150)}
-            />
-            {sugerencias.length > 0 && (
-              <ul className="sugerencias">
-                {sugerencias.map((s) => (
-                  <li key={s}>
-                    <button type="button" onClick={() => elegirConcepto(s)}>
-                      {s}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+        {masOpciones && (
+          <div className="opciones-extra">
+            <label className="campo">
+              Descripción
+              <textarea
+                rows={2}
+                value={descripcion}
+                placeholder="Detalles que quieras recordar"
+                onChange={(e) => setDescripcion(e.target.value)}
+              />
+            </label>
+
+            {conEtiquetas && (
+              <div className="campo">
+                Etiquetas
+                {etiquetas.length > 0 && (
+                  <div className="chips">
+                    {etiquetas.map((e) => (
+                      <button
+                        key={e}
+                        type="button"
+                        className="chip activo"
+                        aria-label={`Quitar la etiqueta ${e}`}
+                        onClick={() => setEtiquetas(etiquetas.filter((x) => x !== e))}
+                      >
+                        #{e} ×
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <input
+                  value={etiquetaNueva}
+                  placeholder="viaje a roma, navidad…"
+                  aria-label="Nueva etiqueta"
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  onChange={(e) => {
+                    const v = e.target.value
+                    // Una coma cierra la etiqueta.
+                    if (v.includes(',')) {
+                      for (const t of v.split(',').slice(0, -1)) if (normalizarEtiqueta(t)) ponerEtiqueta(t)
+                      setEtiquetaNueva(v.split(',').at(-1) ?? '')
+                    } else setEtiquetaNueva(v)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      if (normalizarEtiqueta(etiquetaNueva)) ponerEtiqueta(etiquetaNueva)
+                    }
+                  }}
+                />
+                {sugeridasEtiquetas.length > 0 && (
+                  <div className="chips">
+                    {sugeridasEtiquetas.map((e) => (
+                      <button key={e} type="button" className="chip" onClick={() => ponerEtiqueta(e)}>
+                        #{e}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {esIngresoPuro && (
+              <label className="campo">
+                Cuenta para el mes
+                <select value={imputar} onChange={(e) => setImputar(e.target.value as Imputar)}>
+                  <option value="antes">{nombreMes(sumarMeses(mesPropio, -1))} (mes anterior)</option>
+                  <option value="propio">{nombreMes(mesPropio)}</option>
+                  <option value="despues">{nombreMes(sumarMeses(mesPropio, 1))} (mes siguiente)</option>
+                </select>
+              </label>
+            )}
+
+            {tipoMov === 'gasto' && !enGrupo && (
+              <label className="casilla">
+                <input type="checkbox" checked={inversion} onChange={(e) => setInversion(e.target.checked)} />
+                <span>
+                  Es inversión
+                  {inversion && (
+                    <span className="secundario pequeno bloque">
+                      Sale de la cuenta, pero no cuenta como gasto: el dinero sigue siendo tuyo en otro sitio. Recuerda
+                      actualizar su otro saldo.
+                    </span>
+                  )}
+                </span>
+              </label>
+            )}
+
+            {!editando && !enGrupo && tipoMov !== 'devolucion' && (
+              <label className="casilla">
+                <input type="checkbox" checked={esFijo} onChange={(e) => setEsFijo(e.target.checked)} />
+                <span>
+                  Es fijo
+                  {esFijo && (
+                    <span className="secundario pequeno bloque">
+                      Crea un fijo mensual con estos datos (día {Number(fecha.slice(8))}) y deja este mes como pagado.
+                      El concepto será su nombre.
+                    </span>
+                  )}
+                </span>
+              </label>
             )}
           </div>
-        )}
-
-        <label className="campo">
-          Descripción (opcional)
-          <textarea
-            rows={2}
-            value={descripcion}
-            placeholder="Detalles que quieras recordar"
-            onChange={(e) => setDescripcion(e.target.value)}
-          />
-        </label>
-
-        {tipoMov === 'gasto' && !enGrupo && (
-          <label className="casilla">
-            <input type="checkbox" checked={inversion} onChange={(e) => setInversion(e.target.checked)} />
-            <span>
-              Es inversión
-              {inversion && (
-                <span className="secundario pequeno bloque">
-                  Sale de la cuenta, pero no cuenta como gasto: el dinero sigue siendo tuyo en otro sitio. Recuerda
-                  actualizar su otro saldo.
-                </span>
-              )}
-            </span>
-          </label>
-        )}
-
-        {!editando && !enGrupo && tipoMov !== 'devolucion' && (
-          <label className="casilla">
-            <input type="checkbox" checked={esFijo} onChange={(e) => setEsFijo(e.target.checked)} />
-            <span>
-              Es fijo
-              {esFijo && (
-                <span className="secundario pequeno bloque">
-                  Crea un fijo mensual con estos datos (día {Number(fecha.slice(8))}) y deja este mes como pagado. El
-                  concepto será su nombre.
-                </span>
-              )}
-            </span>
-          </label>
         )}
 
         {cuentaPropia?.archivada && <p className="secundario pequeno">Esta cuenta está archivada.</p>}
@@ -865,4 +927,23 @@ function FormularioMovimiento({
       </form>
     </Hoja>
   )
+}
+
+/** Lo que hay puesto dentro de "Más opciones", para verlo sin abrirlo ("Descripción · 2 etiquetas"). */
+function resumenOpciones(o: {
+  descripcion: string
+  etiquetas: string[]
+  esInversion: boolean
+  esFijo: boolean
+  imputar: Imputar
+  esIngresoPuro: boolean
+}): string {
+  const partes: string[] = []
+  if (o.descripcion.trim()) partes.push('Descripción')
+  if (o.etiquetas.length === 1) partes.push(`#${o.etiquetas[0]}`)
+  if (o.etiquetas.length > 1) partes.push(`${o.etiquetas.length} etiquetas`)
+  if (o.esIngresoPuro && o.imputar !== 'propio') partes.push(o.imputar === 'antes' ? 'Mes anterior' : 'Mes siguiente')
+  if (o.esInversion) partes.push('Inversión')
+  if (o.esFijo) partes.push('Fijo')
+  return partes.length > 0 ? partes.join(' · ') : 'Descripción, etiquetas, inversión, fijo'
 }

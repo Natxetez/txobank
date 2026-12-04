@@ -98,14 +98,15 @@ export function Movimientos() {
     const origen = cuentaPorId.get(m.cuentaId)?.nombre ?? '—'
     const destino = m.cuentaDestinoId ? (cuentaPorId.get(m.cuentaDestinoId)?.nombre ?? '—') : ''
     const titulo = m.nota || (m.tipo === 'traspaso' ? 'Traspaso' : (cat?.nombre ?? 'Sin categoría'))
+    // Una sola línea de detalle; la cuenta, la descripción y lo demás se ven al abrirlo.
     const detalle =
       m.tipo === 'traspaso'
         ? `${origen} → ${destino}`
         : [
             m.nota ? cat?.nombre : null,
-            origen,
             m.tipo === 'devolucion' ? 'Devolución' : null,
-            m.traspasoId ? 'Traspaso entre economías' : null,
+            m.traspasoId ? 'Entre economías' : null,
+            ...m.etiquetas.map((e) => `#${e}`),
           ]
             .filter(Boolean)
             .join(' · ')
@@ -124,8 +125,9 @@ export function Movimientos() {
               {m.fijoId && <span className="etiqueta">Fijo</span>}
               {m.inversion && <span className="etiqueta inversion">Inversión</span>}
             </span>
-            {m.descripcion && <span className="secundario pequeno descripcion">{m.descripcion}</span>}
-            <span className="secundario pequeno">{[detalle, imputado].filter(Boolean).join(' · ')}</span>
+            {(detalle || imputado) && (
+              <span className="secundario pequeno">{[detalle, imputado].filter(Boolean).join(' · ')}</span>
+            )}
           </span>
           <span className={positivo ? 'cifra positivo' : 'cifra'}>
             {SIGNO[m.tipo]}
@@ -180,8 +182,8 @@ export function Movimientos() {
 
       <input
         type="search"
-        placeholder="Buscar en conceptos y descripciones"
-        aria-label="Buscar en conceptos y descripciones"
+        placeholder="Buscar (concepto, descripción o #etiqueta)"
+        aria-label="Buscar en conceptos, descripciones y etiquetas"
         value={texto}
         onChange={(e) => setTexto(e.target.value)}
       />

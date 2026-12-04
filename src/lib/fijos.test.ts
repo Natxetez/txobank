@@ -57,6 +57,7 @@ function pago(p: Partial<Movimiento> = {}): Movimiento {
     grupoId: null,
     traspasoId: null,
     inversion: false,
+    etiquetas: [],
     hora: null,
     ...p,
   }
@@ -209,6 +210,7 @@ describe('movimientoDePago', () => {
       grupoId: null,
       traspasoId: null,
       inversion: false,
+      etiquetas: [],
       hora: null,
     })
   })
@@ -259,6 +261,7 @@ describe('fijoDesdeMovimiento', () => {
     grupoId: null,
     traspasoId: null,
     inversion: false,
+    etiquetas: [],
     hora: null,
     descripcion: ' Cuota con piscina ',
   }

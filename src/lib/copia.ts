@@ -160,6 +160,11 @@ export function prepararRestauracion(
       fijoId: siExiste(m.fijoId),
       grupoId: siExiste(m.grupoId),
       traspasoId: traspaso(m.traspasoId),
+      // Las copias de antes de la 3.0 no traen etiquetas.
+      etiquetas: m.etiquetas ?? [],
     })),
+    reglas: (e.reglas ?? [])
+      .filter((r) => ids.has(r.categoriaId))
+      .map((r) => ({ ...r, id: nuevoId(), categoriaId: nuevo(r.categoriaId) })),
   }))
 }

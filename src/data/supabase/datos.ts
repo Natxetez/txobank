@@ -36,6 +36,9 @@ import type {
   NuevoMovimiento,
   PresupuestosApi,
   SaldosApi,
+  Regla,
+  NuevaRegla,
+  ReglasApi,
 } from '../types'
 
 interface ErrorPg {
@@ -52,6 +55,12 @@ function comprobar(error: ErrorPg | null): void {
       throw new ErrorDatos(
         'Sin permiso para acceder a los datos. Comprueba que has ejecutado las migraciones de supabase/migrations.',
         'permisos',
+      )
+    case '42703':
+    case 'PGRST204':
+      throw new ErrorDatos(
+        'Falta una columna en la base de datos. Ejecuta la última migración de supabase/migrations en el SQL Editor.',
+        'sin-tablas',
       )
     case '42P01':
     case 'PGRST205':
@@ -278,6 +287,7 @@ interface FilaMovimiento {
   traspaso_id: string | null
   economia_id: string
   inversion: boolean
+  etiquetas?: string[] | null
 }
 
 const aMovimiento = (f: FilaMovimiento): Movimiento => ({
@@ -298,6 +308,7 @@ const aMovimiento = (f: FilaMovimiento): Movimiento => ({
   hora: f.hora ? f.hora.slice(0, 5) : null,
   traspasoId: f.traspaso_id ?? null,
   inversion: f.inversion ?? false,
+  etiquetas: f.etiquetas ?? [],
 })
 
 function aFilaMovimiento(m: Partial<NuevoMovimiento>): Record<string, unknown> {
@@ -317,6 +328,17 @@ function aFilaMovimiento(m: Partial<NuevoMovimiento>): Record<string, unknown> {
   if (m.hora !== undefined) f.hora = m.hora
   if (m.traspasoId !== undefined) f.traspaso_id = m.traspasoId
   if (m.inversion !== undefined) f.inversion = m.inversion
+  if (m.etiquetas !== undefined) f.etiquetas = m.etiquetas
+  return f
+}
+
+/**
+ * Fila para insertar un movimiento nuevo. Sin etiquetas no se manda la columna, así se puede seguir apuntando
+ * aunque aún no se haya ejecutado la migración 007.
+ */
+function aFilaNueva(m: Partial<NuevoMovimiento>): Record<string, unknown> {
+  const f = aFilaMovimiento(m)
+  if (Array.isArray(f.etiquetas) && f.etiquetas.length === 0) delete f.etiquetas
   return f
 }
 
@@ -367,7 +389,7 @@ export function crearMovimientosApi(client: SupabaseClient, ambito: Ambito): Mov
     async crear(movimiento) {
       const { data, error } = await client
         .from('movimientos')
-        .insert({ ...aFilaMovimiento(movimiento), economia_id: economia(ambito) })
+        .insert({ ...aFilaNueva(movimiento), economia_id: economia(ambito) })
         .select()
         .single()
       comprobar(error)
@@ -417,8 +439,8 @@ export function crearMovimientosApi(client: SupabaseClient, ambito: Ambito): Mov
       const { data, error } = await client
         .from('movimientos')
         .insert([
-          { ...aFilaMovimiento(origen), economia_id: t.origen.economiaId },
-          { ...aFilaMovimiento(destino), economia_id: t.destino.economiaId },
+          { ...aFilaNueva(origen), economia_id: t.origen.economiaId },
+          { ...aFilaNueva(destino), economia_id: t.destino.economiaId },
         ])
         .select()
       comprobar(error)
@@ -434,7 +456,8 @@ export function crearMovimientosApi(client: SupabaseClient, ambito: Ambito): Mov
       const { origen, destino } = mitadesDeTraspaso(t, traspasoId)
       for (const m of mitades) {
         const cambios = m.tipo === 'gasto' ? origen : destino
-        const { error } = await client.from('movimientos').update(aFilaMovimiento(cambios)).eq('id', m.id)
+        // Los traspasos entre economías no llevan etiquetas: aFilaNueva no manda la columna.
+        const { error } = await client.from('movimientos').update(aFilaNueva(cambios)).eq('id', m.id)
         comprobar(error)
       }
     },
@@ -922,6 +945,58 @@ export function crearEconomiasApi(client: SupabaseClient, ambito: Ambito): Econo
   }
 }
 
+// --- Reglas de categoría --------------------------------------------------
+
+interface FilaRegla {
+  id: string
+  tipo: Regla['tipo']
+  texto: string
+  categoria_id: string
+}
+
+const aRegla = (f: FilaRegla): Regla => ({ id: f.id, tipo: f.tipo, texto: f.texto, categoriaId: f.categoria_id })
+
+function aFilaRegla(r: Partial<NuevaRegla>): Record<string, unknown> {
+  const f: Record<string, unknown> = {}
+  if (r.tipo !== undefined) f.tipo = r.tipo
+  if (r.texto !== undefined) f.texto = r.texto
+  if (r.categoriaId !== undefined) f.categoria_id = r.categoriaId
+  return f
+}
+
+export function crearReglasApi(client: SupabaseClient, ambito: Ambito): ReglasApi {
+  return {
+    async listar() {
+      const { data, error } = await client.from('reglas').select('id, tipo, texto, categoria_id').eq('economia_id', economia(ambito))
+      comprobar(error)
+      return (data as FilaRegla[]).map(aRegla)
+    },
+    async crear(regla) {
+      const { data, error } = await client
+        .from('reglas')
+        .insert({ ...aFilaRegla(regla), economia_id: economia(ambito) })
+        .select('id, tipo, texto, categoria_id')
+        .single()
+      comprobar(error)
+      return aRegla(data as FilaRegla)
+    },
+    async actualizar(id, cambios) {
+      const { data, error } = await client
+        .from('reglas')
+        .update(aFilaRegla(cambios))
+        .eq('id', id)
+        .select('id, tipo, texto, categoria_id')
+        .single()
+      comprobar(error)
+      return aRegla(data as FilaRegla)
+    },
+    async borrar(id) {
+      const { error } = await client.from('reglas').delete().eq('id', id)
+      comprobar(error)
+    },
+  }
+}
+
 // --- Copia de seguridad ----------------------------------------------------
 
 /** Todas las filas de una tabla de esas economías, página a página (`orden`: columnas que la ordenan de forma estable). */
@@ -949,7 +1024,7 @@ export function crearCopiaApi(client: SupabaseClient): CopiaApi {
       const economias = data as FilaEconomia[]
       const ids = economias.map((e) => e.id)
       if (ids.length === 0) return []
-      const [ajustes, cuentas, categorias, presupuestos, fijos, omitidos, fechas, movimientos, grupos, otros, historial] =
+      const [ajustes, cuentas, categorias, presupuestos, fijos, omitidos, fechas, movimientos, grupos, otros, historial, reglas] =
         await Promise.all([
           filasDe<FilaAjustes>(client, 'ajustes', ids, ['economia_id']),
           filasDe<FilaCuenta>(client, 'cuentas', ids, ['id']),
@@ -962,6 +1037,11 @@ export function crearCopiaApi(client: SupabaseClient): CopiaApi {
           filasDe<FilaGrupo>(client, 'grupos', ids, ['id']),
           filasDe<FilaOtroSaldo>(client, 'otros_saldos', ids, ['id']),
           filasDe<FilaActualizacion>(client, 'otros_saldos_historial', ids, ['id']),
+          // Sin la migración 007 aún no hay reglas: la copia se hace igual, sin ellas.
+          filasDe<FilaRegla>(client, 'reglas', ids, ['id']).catch((e: unknown) => {
+            if (e instanceof ErrorDatos && e.codigo === 'sin-tablas') return []
+            throw e
+          }),
         ])
       return economias.map((e): EconomiaEnCopia => {
         const de = <T extends { economia_id: string }>(filas: T[]) => filas.filter((f) => f.economia_id === e.id)
@@ -979,6 +1059,7 @@ export function crearCopiaApi(client: SupabaseClient): CopiaApi {
           grupos: de(grupos).map(aGrupo),
           otrosSaldos: de(otros).map(aOtroSaldo),
           historial: de(historial).map(aActualizacion),
+          reglas: de(reglas).map(aRegla),
         }
       })
     },
@@ -1013,7 +1094,12 @@ export function crearCopiaApi(client: SupabaseClient): CopiaApi {
           'presupuestos',
           filas((e) => e.presupuestos.map((p) => ({ id: p.id, mes: p.mes, categoria_id: p.categoriaId, importe: p.importe }))),
         )
-        await insertarEnTandas(client, 'movimientos', filas((e) => e.movimientos.map((m) => ({ ...aFilaMovimiento(m), id: m.id }))))
+        await insertarEnTandas(client, 'movimientos', filas((e) => e.movimientos.map((m) => ({ ...aFilaNueva(m), id: m.id }))))
+        await insertarEnTandas(
+          client,
+          'reglas',
+          filas((e) => (e.reglas ?? []).map((r) => ({ id: r.id, tipo: r.tipo, texto: r.texto, categoria_id: r.categoriaId }))),
+        )
       } catch (err) {
         // Sin transacciones desde el navegador: se deshace lo creado para no dejar economías a medias.
         for (const e of economias) await borrarEconomia(client, e.economia.id).catch(() => undefined)

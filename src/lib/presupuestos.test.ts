@@ -128,6 +128,7 @@ describe('sugerencias desde la media', () => {
     grupoId: null,
     traspasoId: null,
     inversion: false,
+    etiquetas: [],
     hora: null,
   })
 

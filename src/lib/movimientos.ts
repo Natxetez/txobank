@@ -239,6 +239,7 @@ export function filtrarMovimientos(movs: Movimiento[], f: FiltroMovimientos): Mo
       (!f.categoriaId || m.categoriaId === f.categoriaId) &&
       (!f.tipo || m.tipo === f.tipo) &&
       (!f.fijo || (f.fijo === 'fijo') === (m.fijoId !== null)) &&
-      (!texto || normalizarConcepto(`${m.nota} ${m.descripcion}`).includes(texto)),
+      // El texto se busca en el concepto, la descripción y las etiquetas ("#roma" o "roma").
+      (!texto || normalizarConcepto(`${m.nota} ${m.descripcion} ${m.etiquetas.map((e) => `#${e}`).join(' ')}`).includes(texto)),
   )
 }

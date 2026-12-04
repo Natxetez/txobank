@@ -27,8 +27,8 @@ export function ZonaDatos() {
   const [hoja, setHoja] = useState<'empezar' | 'borrar' | null>(null)
   return (
     <>
-      <p className="secundario pequeno ajustes-de">Datos</p>
-      <nav className="lista" aria-label="Datos">
+      <p className="secundario pequeno ajustes-de">Borrar datos</p>
+      <nav className="lista" aria-label="Borrar datos">
         <button type="button" className="fila" onClick={() => setHoja('empezar')}>
           <span className="fila-texto">
             <span>Empezar de cero</span>

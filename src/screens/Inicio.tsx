@@ -7,24 +7,41 @@ import { ProximosCargos } from '../components/ProximosCargos'
 import { useControlMes, useTodosMovimientos } from '../data/consultas'
 import { useCategorias } from '../data/hooks'
 import type { Movimiento } from '../data/types'
-import { progresoPresupuestos } from '../lib/control'
+import { ingresosFrenteAGastos, progresoPresupuestos, resumenPresupuestos } from '../lib/control'
 import type { Control } from '../lib/control'
 import { resumenFijos } from '../lib/fijos'
 import { hoyISO, mesActual, mesDeFecha, nombreMes } from '../lib/meses'
-import { mediaMensual } from '../lib/presupuestos'
 import { useHojaMovimiento } from '../components/ContextoMovimiento'
 import { SelectorEconomia } from '../components/SelectorEconomia'
-import { IngresosGastos } from '../components/IngresosGastos'
 
 const TEXTO_ESTADO = { bien: 'Vas bien', ajustado: 'Vas ajustado', pasado: 'Te pasas' } as const
 
-/** "Te quedan": solo cuando el mes tiene presupuesto total (sin él, Inicio muestra ingresos frente a gastos). */
+/** Últimos movimientos que se ven en Inicio; el resto, en Movimientos. */
+const ULTIMOS = 3
+
+/**
+ * La cifra del mes. Con presupuesto total, "Te quedan"; sin él, lo que se ahorra (ingresos menos gastos).
+ * Toda la cifra abre el detalle de ingresos y gastos.
+ */
 function Protagonista({ control }: { control: Control }) {
   const fmt = useFmt()
-  const { limite, disponible, disponibleSinPendientes, estado, disponiblePorDia, diasQueQuedan, resumen, fijosGastoPendiente } =
+  const { limite, disponible, disponibleSinPendientes, estado, disponiblePorDia, diasQueQuedan, resumen, fijosGastoPendiente, mes } =
     control
+  const enlace = `/mes/ingresos-gastos?mes=${mes}`
 
-  if (!limite || disponible === null || disponibleSinPendientes === null || estado === null) return null
+  if (!limite || disponible === null || disponibleSinPendientes === null || estado === null) {
+    const r = ingresosFrenteAGastos(control)
+    const gastos = r.gastoFijo + r.gastoVariable
+    return (
+      <Link to={enlace} className="protagonista sin-limite">
+        <p className="etiqueta-grande">{r.ahorro >= 0 ? 'Ahorras' : 'Gastas más de lo que entra'}</p>
+        <p className={r.ahorro >= 0 ? 'cifra-enorme' : 'cifra-enorme negativo-saldo'}>{fmt(Math.abs(r.ahorro))}</p>
+        <p className="por-dia">
+          Entran {fmt(r.ingresos)} · salen {fmt(gastos)}
+        </p>
+      </Link>
+    )
+  }
 
   // La cifra grande no cuenta los fijos pendientes (no cuentan hasta que se cobran); el estado y el
   // "al día" sí, para no llevarse sorpresas.
@@ -33,7 +50,7 @@ function Protagonista({ control }: { control: Control }) {
   const fraccionVariable = limite.valor > 0 ? Math.min(1 - fraccionFijo, Math.max(0, resumen.gastoVariable) / limite.valor) : 0
 
   return (
-    <div className={`protagonista ${estado}`}>
+    <Link to={enlace} className={`protagonista ${estado}`}>
       <p className="estado-texto">{TEXTO_ESTADO[estado]}</p>
       <p className="etiqueta-grande">{pasado ? 'Te has pasado' : 'Te quedan'}</p>
       <p className="cifra-enorme">{fmt(Math.abs(disponibleSinPendientes))}</p>
@@ -42,33 +59,20 @@ function Protagonista({ control }: { control: Control }) {
           {fmt(Math.round(disponiblePorDia))} al día durante {diasQueQuedan} {diasQueQuedan === 1 ? 'día' : 'días'}
         </p>
       )}
-      {fijosGastoPendiente > 0 && (
-        <p className="tras-pendientes">
-          {disponible >= 0
-            ? `Tras los cargos pendientes: ${fmt(disponible)}`
-            : `Con los cargos pendientes te pasarás ${fmt(-disponible)}`}
-        </p>
+      {fijosGastoPendiente > 0 && disponible < 0 && (
+        <p className="tras-pendientes">Con los cargos pendientes te pasarás {fmt(-disponible)}</p>
       )}
       <div className="barra-gasto" role="img" aria-label={`Gastado ${fmt(resumen.gastoNeto)} de ${fmt(limite.valor)}`}>
         <span className="tramo fijo" style={{ width: `${fraccionFijo * 100}%` }} />
         <span className="tramo variable" style={{ width: `${fraccionVariable * 100}%` }} />
       </div>
-      <div className="leyenda-barra">
-        <span>
-          <i className="punto fijo" /> Fijo {fmt(resumen.gastoFijo)}
-        </span>
-        <span>
-          <i className="punto variable" /> Variable {fmt(resumen.gastoVariable)}
-        </span>
-        <span>Límite {fmt(limite.valor)}</span>
-      </div>
-    </div>
+    </Link>
   )
 }
 
 /**
- * Inicio (SPEC.md, sección 8): la cifra del mes, ingresos frente a gastos, próximos cargos, presupuestos y
- * últimos movimientos. Lo demás (fijos completos, patrimonio, recomendaciones, revisión) tiene su pantalla.
+ * Inicio (SPEC.md, sección 8): solo lo del día a día. La cifra del mes, los cargos que llegan, tres filas que
+ * abren el detalle (ingresos y gastos, presupuestos, fijos) y los últimos movimientos.
  */
 export function Inicio() {
   const fmt = useFmt()
@@ -80,16 +84,17 @@ export function Inicio() {
 
   const hoy = hoyISO()
   const esMesActual = mes === mesActual()
-  const mediaTres = useMemo(() => (todos.data ? (mediaMensual(todos.data, mes)?.total ?? null) : null), [todos.data, mes])
 
   const ultimos: Movimiento[] = useMemo(
-    () => (todos.data ?? []).filter((m) => m.fecha <= hoy).slice(0, 5),
+    () => (todos.data ?? []).filter((m) => m.fecha <= hoy).slice(0, ULTIMOS),
     [todos.data, hoy],
   )
   const hayMovimientosEnElMes = (datos?.movimientos ?? []).some((m) => mesDeFecha(m.fecha) === mes)
 
   const progreso = datos ? progresoPresupuestos(datos.control, datos.presupuestos, categorias) : []
+  const presupuestos = resumenPresupuestos(progreso)
   const resumenF = resumenFijos(datos?.control.fijosMes ?? [])
+  const ig = datos ? ingresosFrenteAGastos(datos.control) : null
   const cat = (id: string | null) => categorias.find((c) => c.id === id)
 
   return (
@@ -109,14 +114,7 @@ export function Inicio() {
 
       {datos && (
         <>
-          {datos.control.limite ? (
-            <>
-              <Protagonista control={datos.control} />
-              <IngresosGastos control={datos.control} />
-            </>
-          ) : (
-            <IngresosGastos control={datos.control} sinPresupuesto mediaTres={mediaTres} />
-          )}
+          <Protagonista control={datos.control} />
 
           {!hayMovimientosEnElMes && (
             <p className="vacio">
@@ -129,36 +127,27 @@ export function Inicio() {
 
           {esMesActual && <ProximosCargos />}
 
-          {progreso.length > 0 && (
-            <div className="bloque">
-              <div className="bloque-cab">
-                <h2>Presupuestos</h2>
-                <Link to="/presupuestos" className="enlace">
-                  Ajustar
-                </Link>
-              </div>
-              <Link to="/presupuestos" className="barras-cat">
-                {progreso.map((p) => (
-                  <div key={p.categoria.id} className={`barra-cat ${p.nivel}`}>
-                    <div className="barra-cat-cab">
-                      <span>
-                        {p.categoria.icono ? `${p.categoria.icono} ` : ''}
-                        {p.categoria.nombre}
-                      </span>
-                      <span className="cifra secundario">
-                        {fmt(p.gastado)} de {fmt(p.presupuesto)}
-                      </span>
-                    </div>
-                    <div className="barra-fondo">
-                      <span style={{ width: `${Math.min(100, Math.max(0, p.fraccion * 100))}%` }} />
-                    </div>
-                  </div>
-                ))}
+          <nav className="lista" aria-label="Detalle del mes">
+            {datos.control.limite && ig && (
+              <Link to={`/mes/ingresos-gastos?mes=${mes}`} className="fila">
+                <span className="fila-texto">
+                  <span>Ingresos y gastos</span>
+                  <span className="secundario pequeno">
+                    {ig.ahorro >= 0 ? `Ahorras ${fmt(ig.ahorro)}` : `Gastas ${fmt(-ig.ahorro)} más de lo que entra`}
+                  </span>
+                </span>
+                <Icono nombre="derecha" className="chevron" />
               </Link>
-            </div>
-          )}
-
-          <nav className="lista" aria-label="Más del mes">
+            )}
+            <Link to={presupuestos ? `/mes/presupuestos?mes=${mes}` : '/presupuestos'} className="fila">
+              <span className="fila-texto">
+                <span>Presupuestos</span>
+                <span className={`pequeno ${presupuestos ? `nivel-${presupuestos.nivel}` : 'secundario'}`}>
+                  {presupuestos?.texto ?? 'Sin presupuestos por categoría'}
+                </span>
+              </span>
+              <Icono nombre="derecha" className="chevron" />
+            </Link>
             <Link to="/fijos" className="fila">
               <span className="fila-texto">
                 <span>Fijos del mes</span>
@@ -170,15 +159,6 @@ export function Inicio() {
               </span>
               <Icono nombre="derecha" className="chevron" />
             </Link>
-            {progreso.length === 0 && (
-              <Link to="/presupuestos" className="fila">
-                <span className="fila-texto">
-                  <span>Presupuestos</span>
-                  <span className="secundario pequeno">Sin presupuestos por categoría este mes</span>
-                </span>
-                <Icono nombre="derecha" className="chevron" />
-              </Link>
-            )}
           </nav>
         </>
       )}

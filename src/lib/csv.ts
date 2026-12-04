@@ -14,6 +14,7 @@ export const CABECERA_CSV = [
   'grupo',
   'fijo',
   'cuenta_para_mes',
+  'etiquetas',
 ]
 
 /** 1250 → "12,50" (siempre con dos decimales, sin símbolo). */
@@ -58,6 +59,7 @@ export function movimientosACsv(
       grupo(m.grupoId),
       fijo(m.fijoId),
       m.mesImputado ? m.mesImputado.slice(0, 7) : '',
+      m.etiquetas.join(', '),
     ]
       .map(campoCsv)
       .join(';'),

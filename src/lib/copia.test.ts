@@ -20,6 +20,7 @@ function mov(p: Partial<Movimiento>): Movimiento {
     hora: null,
     traspasoId: null,
     inversion: false,
+    etiquetas: [],
     ...p,
   }
 }
@@ -206,5 +207,36 @@ describe('prepararRestauracion', () => {
     const [r] = prepararRestauracion(retocada, [], () => crypto.randomUUID())
     expect(r.movimientos).toHaveLength(1)
     expect(r.historial).toHaveLength(0)
+  })
+
+  it('las reglas cambian de id y apuntan a la categoría nueva; las que apuntan fuera se descartan', () => {
+    const conReglas = crearCopia(
+      [
+        economia('e', 'Con reglas', {
+          categorias: [categoria('cat')],
+          reglas: [
+            { id: 'r1', tipo: 'gasto', texto: 'mercadona', categoriaId: 'cat' },
+            { id: 'r2', tipo: 'gasto', texto: 'cine', categoriaId: 'no-existe' },
+          ],
+        }),
+      ],
+      '3.0.0',
+      '2026-12-04T09:00:00.000Z',
+    )
+    const [r] = prepararRestauracion(conReglas, [], () => crypto.randomUUID())
+    expect(r.reglas).toHaveLength(1)
+    expect(r.reglas![0].id).not.toBe('r1')
+    expect(r.reglas![0].categoriaId).toBe(r.categorias[0].id)
+  })
+
+  it('las copias de antes de la 3.0 (sin reglas ni etiquetas) se restauran igual', () => {
+    const vieja = JSON.parse(JSON.stringify(copia)) as CopiaSeguridad
+    for (const e of vieja.economias) {
+      delete e.reglas
+      for (const m of e.movimientos) delete (m as Partial<Movimiento>).etiquetas
+    }
+    const [r] = prepararRestauracion(vieja, [], () => crypto.randomUUID())
+    expect(r.reglas).toEqual([])
+    expect(r.movimientos.every((m) => Array.isArray(m.etiquetas))).toBe(true)
   })
 })

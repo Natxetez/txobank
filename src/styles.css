@@ -892,3 +892,22 @@ button.volver { border: 0; padding: 0 6px 0 0; background: transparent; font: in
 .patrimonio-total { display: flex; flex-direction: column; gap: 2px; }
 .patrimonio-total p { margin: 0; }
 .pantalla.patrimonio { gap: 22px; }
+
+/* Nuevo movimiento: más opciones y etiquetas (3.0) */
+.campo-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.campo-cab .pequeno { font-weight: 500; color: var(--principal-texto); }
+.mas-opciones { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 44px; padding: 10px 0 0; border: 0; border-top: 1px solid var(--borde); border-radius: 0; background: none; color: var(--principal-texto); font: inherit; font-size: 0.95rem; font-weight: 600; text-align: left; cursor: pointer; }
+.mas-opciones .pequeno { font-weight: 400; }
+.opciones-extra { display: flex; flex-direction: column; gap: 16px; }
+.campo .chips { font-weight: 500; }
+
+/* Inicio y detalle del mes (3.0) */
+a.protagonista { display: block; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+a.protagonista:active { opacity: 0.7; }
+.bajo-titulo { margin: -10px 0 0; }
+.nivel-normal { color: var(--secundario); }
+.nivel-aviso { color: var(--aviso); font-weight: 600; }
+.nivel-superado { color: var(--peligro); font-weight: 600; }
+a.barra-cat { display: flex; flex-direction: column; gap: 4px; color: inherit; text-decoration: none; }
+a.barra-cat .barra-cat-cab { margin-bottom: 2px; }
+a.secundario-btn, .enlace-boton-bloque { display: flex; align-items: center; justify-content: center; text-decoration: none; }
