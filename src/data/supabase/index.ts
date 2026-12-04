@@ -11,6 +11,7 @@ import {
   crearFijosApi,
   crearGruposApi,
   crearCopiaApi,
+  crearMantenimientoApi,
   crearMovimientosApi,
   crearOtrosSaldosApi,
   crearPresupuestosApi,
@@ -133,5 +134,6 @@ export function crearSupabaseDataSource(): DataSource {
     grupos: crearGruposApi(client, ambito),
     otrosSaldos: crearOtrosSaldosApi(client, ambito),
     copia: crearCopiaApi(client),
+    mantenimiento: crearMantenimientoApi(client),
   }
 }

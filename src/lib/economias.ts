@@ -154,3 +154,31 @@ export function patrimonioPorEconomia(
   })
   return { economias: lista, total: lista.reduce((t, e) => t + e.total, 0) }
 }
+
+/** Totales de todo lo que se tiene: cuentas, otros saldos activos y la suma. */
+export function totalesPatrimonio(
+  saldos: Saldo[],
+  otros: OtroSaldo[],
+  historial: ActualizacionSaldo[],
+): { cuentas: number; otros: number; total: number } {
+  const cuentas = saldos.reduce((t, s) => t + s.saldo, 0)
+  const enOtros = totalOtrosSaldos(otros, historial)
+  return { cuentas, otros: enOtros, total: cuentas + enOtros }
+}
+
+/** Primer mes con datos (un movimiento o una actualización de un otro saldo), o null si no hay ninguno. */
+export function primerMesConDatos(movs: Pick<Movimiento, 'fecha'>[], historial: ActualizacionSaldo[]): Mes | null {
+  let primero: string | null = null
+  for (const m of movs) if (primero === null || m.fecha < primero) primero = m.fecha
+  for (const h of historial) {
+    const fecha = fechaLocal(h.fechaHora)
+    if (primero === null || fecha < primero) primero = fecha
+  }
+  return primero ? `${primero.slice(0, 7)}-01` : null
+}
+
+/** Fecha local `YYYY-MM-DD` de una fecha y hora ISO. */
+function fechaLocal(fh: string): Fecha {
+  const d = new Date(fh)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}

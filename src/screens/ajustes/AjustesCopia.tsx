@@ -2,16 +2,14 @@ import { useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Cabecera } from '../../components/Cabecera'
-import { entregarArchivo } from '../../components/exportarCsv'
+import { descargarCopia } from '../../components/descargarCopia'
 import { dataSource } from '../../data'
 import { useEconomia } from '../../data/EconomiaContext'
 import { mensajeError } from '../../data/hooks'
 import type { CopiaSeguridad } from '../../data/types'
-import { crearCopia, leerCopia, nombreArchivoCopia, prepararRestauracion, resumenCopia } from '../../lib/copia'
-import { hoyISO } from '../../lib/meses'
+import { leerCopia, prepararRestauracion, resumenCopia } from '../../lib/copia'
 import { fechaHoraCorta } from '../../lib/patrimonio'
-import { VERSION } from '../../version'
-import { guardarUltimaCopia, textoUltimaCopia } from './ultimaCopia'
+import { textoUltimaCopia } from './ultimaCopia'
 
 /** Ajustes › Copia de seguridad: descargar todos los datos en un archivo y restaurarlos desde él. */
 export function AjustesCopia() {
@@ -28,13 +26,7 @@ export function AjustesCopia() {
     setError(null)
     setDescargando(true)
     try {
-      const creada = new Date().toISOString()
-      const datos = crearCopia(await dataSource.copia.exportar(), VERSION, creada)
-      const archivo = new File([JSON.stringify(datos)], nombreArchivoCopia(hoyISO()), { type: 'application/json' })
-      if (await entregarArchivo(archivo)) {
-        guardarUltimaCopia(creada)
-        setUltima(textoUltimaCopia())
-      }
+      if (await descargarCopia()) setUltima(textoUltimaCopia())
     } catch (err) {
       setError(mensajeError(err))
     } finally {

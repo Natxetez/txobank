@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { mitadesDeTraspaso, traspasoDeMitades } from '../../lib/economias'
+import { desdeTrasReinicio } from '../../lib/fijos'
 import { ErrorDatos } from '../types'
 import type {
   DeEconomia,
@@ -18,6 +19,7 @@ import type {
   Grupo,
   GruposApi,
   CopiaApi,
+  MantenimientoApi,
   EconomiaEnCopia,
   NuevoGrupo,
   NuevoOtroSaldo,
@@ -1017,6 +1019,49 @@ export function crearCopiaApi(client: SupabaseClient): CopiaApi {
         for (const e of economias) await borrarEconomia(client, e.economia.id).catch(() => undefined)
         throw err
       }
+    },
+  }
+}
+
+// --- Mantenimiento: empezar de cero y borrar todo ---------------------------
+
+export function crearMantenimientoApi(client: SupabaseClient): MantenimientoApi {
+  return {
+    async empezarDeCero({ mes, cuentas, otrosSaldos }) {
+      const { data, error } = await client.from('economias').select('id')
+      comprobar(error)
+      const ids = (data as { id: string }[]).map((e) => e.id)
+      if (ids.length === 0) return
+      // La actividad, primero lo que apunta a otras filas.
+      for (const tabla of ['movimientos', 'fijos_fechas', 'fijos_omitidos', 'otros_saldos_historial']) {
+        const { error: e } = await client.from(tabla).delete().in('economia_id', ids)
+        comprobar(e)
+      }
+      for (const c of cuentas) {
+        const { error: e } = await client.from('cuentas').update({ saldo_inicial: c.saldoInicial }).eq('id', c.id)
+        comprobar(e)
+      }
+      // Cada otro saldo arranca con una actualización con su saldo de ahora.
+      const ahora = new Date().toISOString()
+      const historial = otrosSaldos.map((o) => ({ otro_saldo_id: o.id, economia_id: o.economiaId, saldo: o.saldo, fecha_hora: ahora }))
+      if (historial.length > 0) {
+        const { error: e } = await client.from('otros_saldos_historial').insert(historial)
+        comprobar(e)
+      }
+      // Los fijos que empezaban antes, a partir del mes del reinicio.
+      const fijos = await filasDe<FilaFijo>(client, 'fijos', ids, ['id'])
+      for (const f of fijos) {
+        const desde = desdeTrasReinicio(aFijo(f), mes)
+        if (!desde) continue
+        const { error: e } = await client.from('fijos').update({ desde }).eq('id', f.id)
+        comprobar(e)
+      }
+    },
+    async borrarTodo() {
+      const userId = await idUsuario(client)
+      const { data, error } = await client.from('economias').select('id').eq('propietario_id', userId)
+      comprobar(error)
+      for (const { id } of data as { id: string }[]) await borrarEconomia(client, id)
     },
   }
 }

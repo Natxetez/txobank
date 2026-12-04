@@ -52,6 +52,17 @@ export function proximoMesQueToca(f: Fijo, desdeMes: Mes, limiteMeses = 60): Mes
   return null
 }
 
+/**
+ * Al empezar de cero en `mes` (se borran todos los pagos): un fijo que empezaba antes pasa a empezar en el
+ * primer mes en que toca desde entonces, para que no salgan como pendientes los meses anteriores. Se
+ * respeta su periodicidad. Devuelve null si no hay que cambiarlo (empieza después, es un cargo puntual,
+ * está pausado o ya terminó).
+ */
+export function desdeTrasReinicio(f: Fijo, mes: Mes): Mes | null {
+  if (f.desde >= mes || esPuntual(f)) return null
+  return proximoMesQueToca(f, mes)
+}
+
 export type EstadoFijo = 'pendiente' | 'esperado' | 'pagado' | 'omitido'
 
 export interface FijoDelMes {

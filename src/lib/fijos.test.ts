@@ -3,6 +3,7 @@ import type { Fijo, Movimiento } from '../data/types'
 import {
   costeAnual,
   costeMensual,
+  desdeTrasReinicio,
   esPuntual,
   etiquetaPeriodicidad,
   fijoDesdeMovimiento,
@@ -408,5 +409,23 @@ describe('fijos de inversión', () => {
   it('solo un gasto puede ser inversión', () => {
     expect(validarFijo(fijo({ tipo: 'ingreso', inversion: true }))).toMatch(/inversión/)
     expect(validarFijo(fijo({ inversion: true }))).toBeNull()
+  })
+})
+
+describe('desdeTrasReinicio', () => {
+  it('un fijo mensual que empezaba antes empieza en el mes del reinicio', () => {
+    expect(desdeTrasReinicio(fijo({ desde: '2026-01-01' }), '2027-01-01')).toBe('2027-01-01')
+  })
+
+  it('respeta la periodicidad: un trimestral sigue en sus meses', () => {
+    // Desde enero de 2026, trimestral: ene, abr, jul, oct, ene 2027… y desde febrero de 2027, abril.
+    expect(desdeTrasReinicio(fijo({ desde: '2026-01-01', cadaMeses: 3 }), '2027-02-01')).toBe('2027-04-01')
+  })
+
+  it('no cambia los que empiezan después, los puntuales, los pausados ni los terminados', () => {
+    expect(desdeTrasReinicio(fijo({ desde: '2027-03-01' }), '2027-01-01')).toBeNull()
+    expect(desdeTrasReinicio(fijo({ desde: '2026-10-01', hasta: '2026-10-01' }), '2027-01-01')).toBeNull()
+    expect(desdeTrasReinicio(fijo({ desde: '2026-01-01', activo: false }), '2027-01-01')).toBeNull()
+    expect(desdeTrasReinicio(fijo({ desde: '2026-01-01', hasta: '2026-12-01' }), '2027-01-01')).toBeNull()
   })
 })

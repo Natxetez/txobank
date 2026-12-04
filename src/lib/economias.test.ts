@@ -5,6 +5,8 @@ import {
   esTraspasoAOtraEconomia,
   mitadesDeTraspaso,
   patrimonioPorEconomia,
+  primerMesConDatos,
+  totalesPatrimonio,
   siguienteOrdenEconomia,
   traspasoDeMitades,
   traspasoDePago,
@@ -176,5 +178,31 @@ describe('patrimonioPorEconomia', () => {
       ['casa', 50000],
     ])
     expect(r.total).toBe(475000)
+  })
+})
+
+describe('totales del patrimonio', () => {
+  const otro = (id: string, archivado = false): OtroSaldo => ({ id, nombre: id, color: '#000', icono: null, orden: 0, archivado })
+  const historial: ActualizacionSaldo[] = [
+    { id: 'h1', otroSaldoId: 'fondo', saldo: 300000, fechaHora: '2026-03-05T10:00:00.000Z' },
+    { id: 'h2', otroSaldoId: 'viejo', saldo: 500, fechaHora: '2026-02-01T10:00:00.000Z' },
+  ]
+
+  it('cuentas, otros saldos activos y la suma', () => {
+    const saldos = [
+      { cuentaId: 'a', saldo: 100000 },
+      { cuentaId: 'b', saldo: -20000 },
+    ]
+    expect(totalesPatrimonio(saldos, [otro('fondo'), otro('viejo', true)], historial)).toEqual({
+      cuentas: 80000,
+      otros: 300000,
+      total: 380000,
+    })
+  })
+
+  it('primer mes con datos: el movimiento o la actualización más antiguos', () => {
+    expect(primerMesConDatos([{ fecha: '2026-04-10' }, { fecha: '2026-03-31' }], historial)).toBe('2026-02-01')
+    expect(primerMesConDatos([{ fecha: '2026-01-15' }], historial)).toBe('2026-01-01')
+    expect(primerMesConDatos([], [])).toBeNull()
   })
 })

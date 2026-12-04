@@ -878,3 +878,17 @@ button.volver { border: 0; padding: 0 6px 0 0; background: transparent; font: in
 /* Recomendaciones ya vistas (cerradas en Inicio) */
 .reco.vista { opacity: 0.6; }
 .reco.vista .etiqueta { margin-left: auto; }
+
+/* Ajustes › Datos */
+.texto-peligro { color: var(--peligro); }
+.copia-antes { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid var(--borde); border-bottom: 1px solid var(--borde); }
+.copia-antes p { margin: 0; }
+.saldos-iniciales { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.saldos-iniciales legend { padding: 0; margin-bottom: 6px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--secundario); }
+.fila-saldo { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.95rem; color: var(--texto); font-weight: 500; }
+.fila-saldo input { width: 130px; flex: none; text-align: right; font-family: var(--fuente-cifras); }
+
+/* Patrimonio (página) */
+.patrimonio-total { display: flex; flex-direction: column; gap: 2px; }
+.patrimonio-total p { margin: 0; }
+.pantalla.patrimonio { gap: 22px; }

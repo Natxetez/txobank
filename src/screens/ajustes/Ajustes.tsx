@@ -10,6 +10,7 @@ import { mensajeError } from '../../data/hooks'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEconomia } from '../../data/EconomiaContext'
 import { textoUltimaCopia } from './ultimaCopia'
+import { ZonaDatos } from './ZonaDatos'
 import { VERSION } from '../../version'
 import { guardarTema, leerTema } from '../../tema'
 import type { Tema } from '../../tema'
@@ -102,6 +103,7 @@ export function Ajustes() {
         </p>
       )}
       <Apariencia />
+      <ZonaDatos />
       <nav className="lista" aria-label="Información">
         <Link to="/ajustes/acerca-de" className="fila">
           <IconoCategoria color="#5E6E66">

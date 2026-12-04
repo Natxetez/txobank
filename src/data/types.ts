@@ -381,6 +381,25 @@ export interface CopiaSeguridad {
   economias: EconomiaEnCopia[]
 }
 
+/** Datos para empezar de cero: el saldo con el que arranca cada cuenta y cada otro saldo. */
+export interface EmpezarDeCero {
+  /** Mes desde el que se empieza: los fijos que empezaban antes pasan a empezar en él. */
+  mes: Mes
+  cuentas: { id: string; saldoInicial: number }[]
+  otrosSaldos: { id: string; economiaId: string; saldo: number }[]
+}
+
+/** Borrar datos para empezar de nuevo (en todas las economías del usuario). */
+export interface MantenimientoApi {
+  /**
+   * Borra la actividad (movimientos, pagos y fechas cambiadas de fijos, historial de otros saldos) y mantiene
+   * la configuración (economías, cuentas, categorías, fijos, presupuestos, grupos, otros saldos y ajustes).
+   */
+  empezarDeCero(datos: EmpezarDeCero): Promise<void>
+  /** Borra todas las economías propias con todos sus datos. Después la app empieza por la primera economía. */
+  borrarTodo(): Promise<void>
+}
+
 export interface CopiaApi {
   /** Todos los datos de todas las economías a las que tiene acceso el usuario. */
   exportar(): Promise<EconomiaEnCopia[]>
@@ -426,4 +445,5 @@ export interface DataSource {
   grupos: GruposApi
   otrosSaldos: OtrosSaldosApi
   copia: CopiaApi
+  mantenimiento: MantenimientoApi
 }

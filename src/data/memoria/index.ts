@@ -2,6 +2,7 @@
 // VITE_DATA_BACKEND=memoria. Los datos se pierden al recargar la página.
 import { categoriasPorDefecto } from '../../lib/catalogo'
 import { mitadesDeTraspaso, traspasoDeMitades } from '../../lib/economias'
+import { desdeTrasReinicio } from '../../lib/fijos'
 import { saldoHasta } from '../../lib/estadisticas'
 import { diasDelMes, fechaEnMes, hoyISO, mesActual, sumarMeses } from '../../lib/meses'
 import { ErrorDatos, ErrorSesion } from '../types'
@@ -573,6 +574,32 @@ export function crearMemoriaDataSource(): DataSource {
       },
       async borrarActualizacion(id) {
         quitar(L().historial, (h) => h.id === id)
+      },
+    },
+    mantenimiento: {
+      async empezarDeCero({ mes: inicio, cuentas, otrosSaldos }) {
+        const ahora = new Date().toISOString()
+        for (const l of libros.values()) {
+          for (const lista of [l.movimientos, l.fechas, l.omitidos, l.historial] as unknown[][]) lista.length = 0
+          l.cuentas.forEach((c, k) => {
+            const nuevo = cuentas.find((x) => x.id === c.id)
+            if (nuevo) l.cuentas[k] = { ...c, saldoInicial: nuevo.saldoInicial }
+          })
+          for (const o of otrosSaldos) {
+            if (l.otrosSaldos.some((x) => x.id === o.id)) {
+              l.historial.push({ id: nuevoId('h'), otroSaldoId: o.id, saldo: o.saldo, fechaHora: ahora })
+            }
+          }
+          l.fijos.forEach((f, k) => {
+            const desde = desdeTrasReinicio(f, inicio)
+            if (desde) l.fijos[k] = { ...f, desde }
+          })
+        }
+      },
+      async borrarTodo() {
+        economias = []
+        libros.clear()
+        activa = null
       },
     },
     copia: {

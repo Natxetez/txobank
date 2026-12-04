@@ -81,7 +81,7 @@ Configuración:
 - Las pantallas **nunca** importan `@supabase/supabase-js`. Todo pasa por una interfaz `DataSource` definida en `src/data/types.ts`.
 - Los tipos del dominio (`Economia`, `Cuenta`, `Categoria`, `Presupuesto`, `Movimiento`, `TraspasoEconomias`, `Fijo`, `Ajustes`, `Saldo`, `Grupo`, `OtroSaldo`, `ActualizacionSaldo`) son TypeScript puro, sin depender de Supabase. Cada adaptador traduce entre sus filas y estos tipos.
 - Implementación inicial en `src/data/supabase/`. El adaptador se elige al compilar con `VITE_DATA_BACKEND`: usar otra base de datos en el futuro = escribir otro adaptador que cumpla la misma interfaz y cambiar la variable.
-- La interfaz cubre: sesión (iniciar y cerrar, sesión actual, cambios de sesión), economías (listar, crear, editar, borrar, elegir la activa y datos de todas para los traspasos y el patrimonio total), ajustes, cuentas, categorías, presupuestos, movimientos (listar por rango de fechas con filtros, crear, editar, borrar, y crear, editar y borrar traspasos entre economías), fijos (incluidos sus pagos, omisiones y fechas cambiadas para un mes), saldos, grupos de gastos, otros saldos con su historial y la copia de seguridad (exportar todo y restaurar).
+- La interfaz cubre: sesión (iniciar y cerrar, sesión actual, cambios de sesión), economías (listar, crear, editar, borrar, elegir la activa y datos de todas para los traspasos y el patrimonio total), ajustes, cuentas, categorías, presupuestos, movimientos (listar por rango de fechas con filtros, crear, editar, borrar, y crear, editar y borrar traspasos entre economías), fijos (incluidos sus pagos, omisiones y fechas cambiadas para un mes), saldos, grupos de gastos, otros saldos con su historial, la copia de seguridad (exportar todo y restaurar) y el mantenimiento (empezar de cero y borrar todo).
 - **Economía activa**: el resto de la interfaz trabaja siempre sobre la economía elegida con `economias.activar(id)`; el adaptador filtra cada consulta por ella y crea en ella lo nuevo. Al cambiar de economía la app descarta la caché y vuelve a montar las pantallas.
 - Control del mes, fijos, estadísticas y recomendaciones se calculan en `src/lib/` como funciones puras sobre los datos, sin depender de la base de datos.
 - Supabase devuelve por defecto como máximo 1000 filas por consulta: el adaptador debe paginar al listar movimientos y pagos de fijos.
@@ -390,9 +390,9 @@ Barra inferior: **Inicio**, **Movimientos**, botón central **+**, **Estadístic
 - Presupuestos del mes por categoría, si hay: una barra por categoría. Normal hasta el 80 %, aviso del 80 al 100 %, superado a partir del 100 %. Tocar abre Presupuestos.
 - Una fila **Fijos del mes** ("4 de 7 pagados · 620 € de 740 €") que abre la pantalla de fijos del mes, donde está la lista completa con sus acciones (**Pagado**, **Cambiar fecha**, **Omitir**, **Añadir fijo**) y los pagos adelantados o tarde.
 - Últimos 5 movimientos.
-- Fuera de Inicio desde la 2.0: el **patrimonio** y la **revisión mensual** pasan a Estadísticas; las **recomendaciones**, a Estadísticas → Recomendaciones (con un punto de aviso en la pestaña).
+- Fuera de Inicio desde la 2.0: el **patrimonio** pasa a su página (desde Estadísticas), la **revisión mensual** a Estadísticas y las **recomendaciones** a Estadísticas → Recomendaciones (con un punto de aviso en la pestaña).
 
-**Patrimonio** (en Estadísticas) = saldo de las cuentas + otros saldos activos. Al tocarlo se despliegan el subtotal y la lista de cuentas (tocar una abre sus movimientos) y el subtotal y la lista de otros saldos, con cuándo se actualizó cada uno. Con varias economías, al final, **Todas tus economías**: el patrimonio de cada una y la suma.
+**Patrimonio** (página propia, desde la fila "Patrimonio" de Estadísticas). Solo totales, de todo lo que se tiene en todas las economías: arriba, **Todo lo que tienes** (cuentas + otros saldos activos) con lo que ha cambiado desde el principio del periodo de la gráfica ("+8.400 € desde enero 2026"); debajo, los subtotales de **Cuentas** y **Otros saldos** y, con varias economías, el total de cada una. Después, la **evolución**: el total a fin de cada mes (el actual, hasta hoy), con **Último año** o **Desde el principio** (desde el primer mes con datos, como mucho 10 años). Los traspasos entre economías se compensan. El detalle por cuenta está en Ajustes → Cuentas y el de los otros saldos, en Ajustes → Otros saldos.
 
 **Nuevo movimiento** (hoja que sube desde abajo; es la pantalla más importante de la app):
 1. Tipo: Gasto / Ingreso / Traspaso (control segmentado; Gasto por defecto). En Ingreso, un interruptor **Es una devolución** cambia las categorías por las de gasto y lo guarda como devolución.
@@ -411,7 +411,7 @@ Barra inferior: **Inicio**, **Movimientos**, botón central **+**, **Estadístic
 
 **Presupuestos.** Selector de mes. Presupuesto total y una fila por categoría de gasto. Si el importe viene heredado se indica ("igual que en septiembre"). Al cambiar un importe, se pregunta **Solo este mes** o **Este mes y los siguientes** (sección 6). Botón **Sugerir a partir de mi media**, que propone importes con la media de 3 meses redondeada a 10 €. Se llega desde Inicio y desde Ajustes.
 
-**Estadísticas.** Ver sección 10. Arriba, **Tu resumen de octubre** (cuando toca la revisión mensual) y **Recomendaciones** (con cuántas hay nuevas); después, los datos del periodo, y el bloque de **Patrimonio** antes de su evolución. Incluye las revisiones mensuales pasadas.
+**Estadísticas.** Ver sección 10. Arriba, **Tu resumen de octubre** (cuando toca la revisión mensual), **Patrimonio** (con el total, abre su página) y **Recomendaciones** (con cuántas hay nuevas); después, los datos del periodo. Incluye las revisiones mensuales pasadas.
 
 **Ajustes.**
 - Arriba, **Economías**: en cuál estoy y cuántas tengo. Lista con **Entrar** en otra, crear (y entrar en ella con su asistente), cambiar nombre y color, y borrar (escribiendo su nombre; no se puede borrar la única). El resto de Ajustes son de la economía activa ("Ajustes de Casa").
@@ -425,6 +425,9 @@ Barra inferior: **Inicio**, **Movimientos**, botón central **+**, **Estadístic
 - Exportar CSV.
 - **Copia de seguridad** (sección 14), junto a Economías porque abarca todas: descargar y restaurar, con la fecha de la última copia descargada en el dispositivo.
 - **Apariencia**: Automático (el del sistema), Claro u Oscuro. Se recuerda en el dispositivo.
+- **Datos** (para todas las economías), con confirmación escribiendo BORRAR y un botón para descargar antes la copia de seguridad:
+  - **Empezar de cero**: borra la actividad (movimientos, pagos y fechas cambiadas de fijos, historial de otros saldos) y mantiene la configuración (economías, cuentas, categorías, fijos, presupuestos, grupos, otros saldos y ajustes). Pide el saldo con el que empieza cada cuenta y cada otro saldo (vienen con el de hoy, así el patrimonio no cambia) y el mes en que se empieza (este o el siguiente): los fijos que empezaban antes pasan a empezar en el primer mes en que tocan desde entonces.
+  - **Borrar todo**: borra todas las economías propias con todos sus datos; la app vuelve a la primera economía.
 - Seguridad: activar o desactivar la verificación en dos pasos (sección 4).
 - Acerca de: versión, commit, fecha de compilación, base de datos en uso y usuario.
 - Cerrar sesión.
@@ -453,7 +456,7 @@ Controles arriba: periodo (**Este mes**, **3 meses**, **Este año**, **12 meses*
 3. **Fijo frente a variable**: barras apiladas por mes con la parte fija y la variable del gasto.
 4. **Calendario de gasto**: cuadrícula del mes, con semanas de lunes a domingo, con cada día coloreado según el gasto variable. Encima, los días sin gasto y la racha actual. Tocar un día muestra sus movimientos.
 5. **Ingresos y gastos por mes**: barras agrupadas de los meses del periodo, con una línea de ahorro.
-6. **Evolución del patrimonio**: saldo de las cuentas al final de cada mes más, con todas las cuentas seleccionadas, el de los otros saldos activos (su última actualización hasta ese día), apilados. Con una cuenta concreta, solo esa cuenta. Con varias economías, un selector **Esta economía / Todas** muestra la evolución de todas juntas (sin el filtro de cuenta); los traspasos entre economías se compensan.
+6. **Patrimonio**: en su propia página (sección 8), con los totales de todas las economías y su evolución.
 7. **Ingresos por categoría**: barras horizontales sencillas.
 
 **Detalle de categoría**: evolución de 12 meses, media mensual, presupuesto de cada mes, número de movimientos, ticket medio y los 5 mayores gastos.
@@ -588,8 +591,8 @@ Nota: el plan gratuito de Supabase pausa los proyectos con poca actividad durant
 - Un gasto marcado como inversión no cuenta como gasto (el patrimonio sigue siendo mío en otro sitio); el otro saldo se actualiza a mano.
 - Desde la 2.0, las recomendaciones solo se ven en Estadísticas → Recomendaciones; al cerrarlas pasan a "Ya vistas".
 - 2.0: diseño "papel y tinta" (sección 12) e Inicio solo con lo del día a día (sección 8).
-- Ya no hay "Borrar todo": se quitó al validar la versión. Se pueden borrar economías (salvo la única que quede) desde Ajustes → Economías.
+- "Empezar de cero" y "Borrar todo" son fijos en Ajustes → Datos (se quitaron en la 1.7 y volvieron en la 2.1 para empezar el año de cero). Empezar de cero mantiene la configuración y el patrimonio.
 - La copia de seguridad la descarga y guarda el usuario (no hay copias automáticas, porque no hay servidor). Restaurar siempre añade economías nuevas, nunca sobrescribe.
 - Todo pertenece a una **economía**; un usuario puede tener varias y cambiar de una a otra. Cada una tiene sus propias categorías, presupuestos y ajustes. De momento solo entra su propietario, pero la base de datos está preparada para compartirlas.
 - Un traspaso entre economías es un gasto en la de origen y un ingreso en la de destino (dos movimientos enlazados), y puede ser un fijo.
-- El patrimonio total de todas las economías se ve en Inicio (valor actual) y en Estadísticas (evolución, con el selector Esta economía / Todas).
+- El patrimonio se ve en su propia página (desde Estadísticas): solo totales de todas las economías y su evolución.

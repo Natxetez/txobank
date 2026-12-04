@@ -27,6 +27,7 @@ import { Revision } from './Revision'
 // Los gráficos (Recharts) pesan bastante: se cargan solo al entrar en Estadísticas.
 const Estadisticas = lazy(() => import('./Estadisticas'))
 const CategoriaDetalle = lazy(() => import('./CategoriaDetalle'))
+const Patrimonio = lazy(() => import('./Patrimonio'))
 
 function NoEncontrado() {
   return (
@@ -65,6 +66,7 @@ function Estructura() {
             <Route path="/revision/:mes" element={<Revision />} />
             <Route path="/estadisticas" element={<Estadisticas />} />
             <Route path="/estadisticas/categoria/:id" element={<CategoriaDetalle />} />
+            <Route path="/patrimonio" element={<Patrimonio />} />
             <Route path="/ajustes" element={<Ajustes />} />
             <Route path="/ajustes/economias" element={<AjustesEconomias />} />
             <Route path="/ajustes/copia" element={<AjustesCopia />} />

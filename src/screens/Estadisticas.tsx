@@ -3,8 +3,6 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  Area,
-  AreaChart,
   Bar,
   CartesianGrid,
   ComposedChart,
@@ -18,18 +16,14 @@ import {
 import { useFmt } from '../components/Discreto'
 import { useHojaMovimiento } from '../components/ContextoMovimiento'
 import {
-  opcCuentasDeTodas,
+  opcSaldosDeTodas,
   opcHistorialDeTodas,
-  opcMovimientosDeTodas,
   opcOtrosSaldosDeTodas,
   useControlMes,
-  useHistorialSaldos,
-  useOtrosSaldos,
   useTodosMovimientos,
 } from '../data/consultas'
-import { useEconomia } from '../data/EconomiaContext'
+import { totalesPatrimonio } from '../lib/economias'
 import { useRecomendaciones, useRevisionPendiente } from '../data/recomendaciones'
-import { BloquePatrimonio } from '../components/BloquePatrimonio'
 import { useAjustes, useCategorias, useCuentas } from '../data/hooks'
 import type { Categoria, Movimiento } from '../data/types'
 import { objetivoAhorro } from '../lib/control'
@@ -41,7 +35,6 @@ import {
   ingresosPorCategoria,
   mesesDelPeriodo,
   mesesPeriodoAnterior,
-  patrimonioPorMes,
   rachaSinGasto,
   resumenPeriodo,
   serieMensual,
@@ -134,34 +127,12 @@ export default function Estadisticas() {
   const filasCategorias = useMemo(() => gastoPorCategoria(movs, meses, anteriores), [movs, meses, anteriores])
   const filasIngresos = useMemo(() => ingresosPorCategoria(movs, meses), [movs, meses])
   const mensual = useMemo(() => serieMensual(movs, mesesGrafico), [movs, mesesGrafico])
-  const otrosSaldos = useOtrosSaldos().data
-  const historialSaldos = useHistorialSaldos().data
-  const patrimonio = useMemo(
-    () =>
-      patrimonioPorMes(cuentas, todos.data ?? [], mesesGrafico, hoy, cuentaId || undefined, {
-        otros: otrosSaldos ?? [],
-        historial: historialSaldos ?? [],
-      }),
-    [cuentas, todos.data, mesesGrafico, hoy, cuentaId, otrosSaldos, historialSaldos],
-  )
-  // Con varias economías, la evolución se puede ver de todas juntas (sin el filtro de cuenta, que es de esta).
-  const { economias } = useEconomia()
-  const variasEconomias = economias.length > 1
-  const [deTodas, setDeTodas] = useState(false)
-  const verTodas = variasEconomias && deTodas
-  const cuentasTodas = useQuery({ ...opcCuentasDeTodas(), enabled: verTodas }).data
-  const movsTodas = useQuery({ ...opcMovimientosDeTodas(hoy), enabled: verTodas }).data
-  const otrosTodas = useQuery({ ...opcOtrosSaldosDeTodas(), enabled: verTodas }).data
-  const historialTodas = useQuery({ ...opcHistorialDeTodas(), enabled: verTodas }).data
-  const patrimonioTodas = useMemo(
-    () =>
-      cuentasTodas && movsTodas && otrosTodas && historialTodas
-        ? patrimonioPorMes(cuentasTodas, movsTodas, mesesGrafico, hoy, undefined, { otros: otrosTodas, historial: historialTodas })
-        : null,
-    [cuentasTodas, movsTodas, otrosTodas, historialTodas, mesesGrafico, hoy],
-  )
-  const serie = verTodas ? (patrimonioTodas ?? []) : patrimonio
-  const conOtrosSaldos = serie.some((p) => p.otros !== 0)
+  // Total de todo lo que se tiene (todas las economías), para la fila que abre la página de patrimonio.
+  const saldosTodas = useQuery(opcSaldosDeTodas()).data
+  const otrosTodas = useQuery(opcOtrosSaldosDeTodas()).data
+  const historialTodas = useQuery(opcHistorialDeTodas()).data
+  const patrimonioTotal =
+    saldosTodas && otrosTodas && historialTodas ? totalesPatrimonio(saldosTodas, otrosTodas, historialTodas).total : null
   const reco = useRecomendaciones()
   const revisionPendiente = useRevisionPendiente()
 
@@ -208,7 +179,7 @@ export default function Estadisticas() {
     <section className="pantalla ancho estadisticas">
       <h1>Estadísticas</h1>
 
-      <nav className="lista" aria-label="Resumen y recomendaciones">
+      <nav className="lista" aria-label="Resumen, patrimonio y recomendaciones">
         {revisionPendiente && (
           <Link to={`/revision/${revisionPendiente.slice(0, 7)}`} className="fila">
             <span className="fila-texto">
@@ -219,6 +190,14 @@ export default function Estadisticas() {
             <Icono nombre="derecha" className="chevron" />
           </Link>
         )}
+        <Link to="/patrimonio" className="fila">
+          <span className="fila-texto">
+            <span>Patrimonio</span>
+            <span className="secundario pequeno">Todo lo que tienes y cómo evoluciona</span>
+          </span>
+          {patrimonioTotal !== null && <span className="cifra">{fmt(patrimonioTotal)}</span>}
+          <Icono nombre="derecha" className="chevron" />
+        </Link>
         <Link to="/recomendaciones" className="fila">
           <span className="fila-texto">
             <span>Recomendaciones</span>
@@ -416,57 +395,6 @@ export default function Estadisticas() {
           <span className="l l-variable">Gasto neto</span>
           <span className="l l-ahorro">Ahorro</span>
         </p>
-      </Tarjeta>
-
-      <BloquePatrimonio />
-
-      <Tarjeta titulo="Evolución del patrimonio">
-        {variasEconomias && (
-          <div className="segmentado" role="radiogroup" aria-label="Patrimonio de">
-            {[
-              { valor: false, texto: 'Esta economía' },
-              { valor: true, texto: 'Todas' },
-            ].map((o) => (
-              <button
-                key={o.texto}
-                type="button"
-                role="radio"
-                aria-checked={deTodas === o.valor}
-                className={deTodas === o.valor ? 'activa' : ''}
-                onClick={() => setDeTodas(o.valor)}
-              >
-                {o.texto}
-              </button>
-            ))}
-          </div>
-        )}
-        {verTodas && cuentaId && <p className="secundario pequeno">De todas las economías: sin el filtro de cuenta.</p>}
-        {verTodas && !patrimonioTodas && <p className="secundario">Cargando…</p>}
-        <div className="alto-grafico corto">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={serie} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
-              <CartesianGrid stroke="var(--borde)" vertical={false} />
-              <XAxis dataKey="mes" tickFormatter={abreviaturaMes} tick={EJE} tickLine={false} axisLine={false} />
-              <YAxis tick={EJE} tickLine={false} axisLine={false} tickFormatter={eje} width={52} domain={['auto', 'auto']} />
-              <Tooltip formatter={tip} labelFormatter={(m) => `Fin de ${etiquetaMes(String(m))}`} contentStyle={{ background: 'var(--superficie)', border: '1px solid var(--borde)', borderRadius: 10 }} />
-              {conOtrosSaldos ? (
-                <>
-                  <Area type="monotone" dataKey="cuentas" name="Cuentas" stackId="p" stroke="var(--principal)" fill="var(--principal)" fillOpacity={0.15} strokeWidth={2} />
-                  <Area type="monotone" dataKey="otros" name="Otros saldos" stackId="p" stroke="var(--acento)" fill="var(--acento)" fillOpacity={0.2} strokeWidth={2} />
-                </>
-              ) : (
-                <Area type="monotone" dataKey="saldo" name="Saldo" stroke="var(--principal)" fill="var(--principal)" fillOpacity={0.15} strokeWidth={2} />
-              )}
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-        {conOtrosSaldos && (
-          <p className="leyenda">
-            <span className="l l-cuentas">Cuentas</span>
-            <span className="l l-otros">Otros saldos</span>
-            <span>Hoy: {fmt(serie[serie.length - 1]?.saldo ?? 0)}</span>
-          </p>
-        )}
       </Tarjeta>
 
       <Tarjeta titulo="Ingresos por categoría">
